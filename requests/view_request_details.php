@@ -453,6 +453,48 @@ if ($request['category'] == 'IT Hardware' && !empty($request['other_details'])) 
             color: var(--gray-800);
         }
         
+        /* Terms and Conditions Styles */
+        .terms-container {
+            padding: 1.5rem;
+            background-color: var(--gray-50);
+            border-top: 1px solid var(--gray-200);
+        }
+        
+        .terms-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--gray-800);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+        }
+        
+        .terms-title i {
+            margin-right: 0.5rem;
+            color: var(--warning);
+        }
+        
+        .terms-content {
+            background-color: white;
+            border: 1px solid var(--gray-300);
+            border-radius: 0.375rem;
+            padding: 1rem;
+            font-size: 0.9rem;
+            color: var(--gray-700);
+        }
+        
+        .terms-content p {
+            margin-bottom: 0.75rem;
+        }
+        
+        .terms-content p:last-child {
+            margin-bottom: 0;
+        }
+        
+        .terms-content strong {
+            color: var(--gray-800);
+        }
+        
         @media (max-width: 1024px) {
             .sidebar {
                 width: 80px;
@@ -571,6 +613,17 @@ if ($request['category'] == 'IT Hardware' && !empty($request['other_details'])) 
             
             body {
                 background-color: white;
+            }
+            
+            /* Ensure terms and conditions are visible when printing */
+            .terms-container {
+                background-color: white !important;
+                border-top: 1px solid #ddd !important;
+                page-break-inside: avoid;
+            }
+            
+            .terms-content {
+                border: 1px solid #ddd !important;
             }
         }
     </style>
@@ -773,6 +826,31 @@ if ($request['category'] == 'IT Hardware' && !empty($request['other_details'])) 
                         <td class="form-value"><?php echo date('d-m-Y', strtotime($request['request_date'])); ?></td>
                     </tr>
                 </table>
+                
+                <!-- Terms and Conditions Section -->
+                <div class="terms-container">
+                    <div class="terms-title">
+                        <i class="fas fa-exclamation-triangle"></i> Terms and Conditions
+                    </div>
+                    <div class="terms-content">
+                        <p><strong>PLEASE READ CAREFULLY:</strong> By submitting this maintenance request, the client acknowledges and agrees to the following terms and conditions:</p>
+                        
+                        <?php
+                        // Format company name for display
+                        $companyDisplay = $request['company'] == 'kyrol' ? 'Kyrol Security Labs' : 'Kaysix Sdn Bhd';
+                        ?>
+                        
+                        <p>1. <strong>Limited Liability:</strong> <?php echo $companyDisplay; ?> cannot take full responsibility for any device submitted for maintenance or repair. We will exercise reasonable care but are not liable for any data loss, hardware damage, or other issues that may arise during the maintenance process.</p>
+                        
+                        <p>2. <strong>Data Backup:</strong> It is the client's responsibility to back up all data before submitting any device for maintenance. <?php echo $companyDisplay; ?> is not responsible for any data loss that may occur during the maintenance or repair process.</p>
+                        
+                        <p>3. <strong>Pre-existing Conditions:</strong> <?php echo $companyDisplay; ?> is not liable for any pre-existing hardware or software issues, damage, or defects that are discovered during the maintenance process.</p>
+                        
+                        <p>4. <strong>Service Limitations:</strong> <?php echo $companyDisplay; ?> reserves the right to refuse service for devices that are deemed beyond repair, have been tampered with, or present a safety hazard.</p>
+                        
+                        <p>5. <strong>Agreement:</strong> By proceeding with this maintenance request, the client acknowledges that they have read, understood, and agreed to these terms and conditions.</p>
+                    </div>
+                </div>
                 
                 <div class="form-actions">
                     <a href="view_request.php" class="btn btn-secondary">
