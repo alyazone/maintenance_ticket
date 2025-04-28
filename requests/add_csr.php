@@ -934,8 +934,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             </div>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Signature</label>
-                            <p class="text-muted" style="color: var(--gray-500); font-size: 0.875rem;">Signature will be collected on the printed form.</p>
+                            <!--label class="form-label">Signature</label-->
+                            <!--p class="text-muted" style="color: var(--gray-500); font-size: 0.875rem;">Signature will be collected on the printed form.</p-->
                         </div>
                     </div>
                     

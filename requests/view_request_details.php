@@ -31,6 +31,10 @@ if (mysqli_num_rows($result) == 0) {
 
 $request = mysqli_fetch_assoc($result);
 
+// Determine which logo to use based on company
+$logoFile = ($request['company'] == 'kaysix') ? 'kaysix-logo.png' : 'logo.png';
+$logoPath = "../assets/" . $logoFile;
+
 // Parse hardware details from other_details if category is IT Hardware
 $hardware_details = '';
 $device_name = '';
@@ -76,6 +80,14 @@ if ($request['category'] == 'IT Hardware' && !empty($request['other_details'])) 
             --warning: #f59e0b;
             --info: #3b82f6;
             --form-header: #34495e;
+            /* Request PDF Colors */
+            --request-primary: #1a56db;
+            --request-header-bg: #2c3e50;
+            --request-section-bg: #e2e8f0;
+            --request-section-border: #94a3b8;
+            --request-table-header: #f1f5f9;
+            --request-table-border: #cbd5e1;
+            --request-highlight: #dbeafe;
         }
         
         * {
@@ -495,6 +507,122 @@ if ($request['category'] == 'IT Hardware' && !empty($request['other_details'])) 
             color: var(--gray-800);
         }
         
+        /* PDF Specific Styles */
+        .request-pdf {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            font-family: 'Arial', sans-serif;
+            border: 1px solid var(--request-table-border);
+        }
+
+        .request-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .request-logo {
+            height: 45px;
+        }
+
+        .request-number {
+            font-size: 14px;
+            color: var(--request-primary);
+            font-weight: 600;
+            text-align: right;
+        }
+
+        .request-title-bar {
+            background-color: var(--request-header-bg);
+            color: white;
+            padding: 12px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            letter-spacing: 1px;
+            border-radius: 2px;
+        }
+
+        .request-info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .request-info-item {
+            margin-bottom: 5px;
+        }
+
+        .request-info-label {
+            font-weight: bold;
+            color: var(--request-primary);
+            font-size: 13px;
+            margin-bottom: 3px;
+        }
+
+        .request-info-value {
+            font-size: 14px;
+            padding: 3px 0;
+            border-bottom: 1px solid var(--request-section-border);
+        }
+
+        .request-section-title {
+            background-color: var(--request-section-bg);
+            padding: 10px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 0;
+            border: 1px solid var(--request-section-border);
+            color: var(--request-header-bg);
+            font-size: 15px;
+            letter-spacing: 0.5px;
+        }
+
+        .request-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+        .request-table th, .request-table td {
+            border: 1px solid var(--request-table-border);
+            padding: 10px;
+            font-size: 14px;
+            vertical-align: top;
+        }
+
+        .request-table th {
+            background-color: var(--request-table-header);
+            font-weight: bold;
+            text-align: left;
+            color: var(--request-header-bg);
+        }
+
+        .request-checkbox {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 1px solid var(--request-table-border);
+            position: relative;
+            margin-right: 5px;
+            vertical-align: middle;
+        }
+
+        .request-checkbox.checked:after {
+            content: '✓';
+            position: absolute;
+            top: -4px;
+            left: 2px;
+            font-size: 16px;
+            color: var(--request-primary);
+        }
+        
         @media (max-width: 1024px) {
             .sidebar {
                 width: 80px;
@@ -596,7 +724,15 @@ if ($request['category'] == 'IT Hardware' && !empty($request['other_details'])) 
             }
         }
         
+        @page {
+            margin: 0;
+        }
+
         @media print {
+            body {
+                padding: 15mm;
+            }
+            
             .sidebar, .header, .back-link, .form-actions, .mobile-toggle, .overlay {
                 display: none !important;
             }
@@ -608,7 +744,7 @@ if ($request['category'] == 'IT Hardware' && !empty($request['other_details'])) 
             
             .request-form {
                 box-shadow: none;
-                border: 1px solid #ddd;
+                border: none;
             }
             
             body {
@@ -624,6 +760,25 @@ if ($request['category'] == 'IT Hardware' && !empty($request['other_details'])) 
             
             .terms-content {
                 border: 1px solid #ddd !important;
+            }
+            
+            .request-title-bar {
+                background-color: var(--request-header-bg) !important;
+                color: white !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            
+            .request-section-title {
+                background-color: var(--request-section-bg) !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            
+            .request-table th {
+                background-color: var(--request-table-header) !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
             }
         }
     </style>
@@ -705,10 +860,10 @@ if ($request['category'] == 'IT Hardware' && !empty($request['other_details'])) 
             </div>
             
             <div class="request-form">
-                <div class="form-header">
-                    <img src="../assets/logo.png" alt="Kyrol Logo" class="form-logo">
+                <!--div class="form-header">
+                    <img src="<!?php echo $logoPath; ?>" alt="<!?php echo ($request['company'] == 'kaysix') ? 'Kaysix' : 'Kyrol'; ?> Logo" class="form-logo">
                     <div class="ticket-id">
-                        <i class="fas fa-ticket-alt"></i> Ticket ID: <?php echo $request['ticket_id']; ?>
+                        <i class="fas fa-ticket-alt"></i> Ticket ID: <!?php echo $request['ticket_id']; ?>
                     </div>
                 </div>
                 
@@ -718,138 +873,153 @@ if ($request['category'] == 'IT Hardware' && !empty($request['other_details'])) 
                 
                 <div class="form-description">
                     <p>This form contains the details of the submitted maintenance or repair request.</p>
-                </div>
-                
-                <table class="form-table">
-                    <tr>
-                        <td colspan="2" class="form-section-header">Client Information</td>
-                    </tr>
-                    <tr>
-                        <td class="form-label">Client:</td>
-                        <td class="form-value"><?php echo $request['client_name']; ?></td>
-                    </tr>
+                </div-->
+
+                <!-- PDF View (This will be shown when printing) -->
+                <div class="request-pdf">
+                    <div class="request-header">
+                        <img src="<?php echo $logoPath; ?>" alt="<?php echo ($request['company'] == 'kaysix') ? 'Kaysix' : 'Kyrol'; ?> Logo" class="request-logo">
+                        <div class="request-number"><?php echo $request['ticket_id']; ?></div>
+                    </div>
                     
-                    <tr>
-                        <td colspan="2" class="form-section-header">Requestor Information</td>
-                    </tr>
-                    <tr>
-                        <td class="form-label">Name:</td>
-                        <td class="form-value"><?php echo $request['requester_name']; ?></td>
-                    </tr>
-                    <tr>
-                        <td class="form-label">Email:</td>
-                        <td class="form-value"><?php echo $request['requester_email']; ?></td>
-                    </tr>
-                    <tr>
-                        <td class="form-label">No. Tel:</td>
-                        <td class="form-value"><?php echo $request['requester_phone']; ?></td>
-                    </tr>
-                    <tr>
-                        <td class="form-label">Department/Section:</td>
-                        <td class="form-value"><?php echo $request['department'] ?: 'N/A'; ?></td>
-                    </tr>
+                    <div class="request-title-bar">
+                        MAINTENANCE / REPAIR REQUEST FORM
+                    </div>
                     
-                    <tr>
-                        <td colspan="2" class="form-section-header">Request Details</td>
-                    </tr>
-                    <tr>
-                        <td class="form-label">Category of Use:</td>
-                        <td class="form-value">
-                            <div class="category-options">
-                                <div class="category-option">
-                                    <span class="category-checkbox <?php echo ($request['category'] == 'IT Hardware') ? 'checked' : ''; ?>"></span>
+                    <div class="request-info-grid">
+                        <div class="request-info-item">
+                            <div class="request-info-label">Ticket ID:</div>
+                            <div class="request-info-value"><?php echo $request['ticket_id']; ?></div>
+                        </div>
+                        
+                        <div class="request-info-item">
+                            <div class="request-info-label">Date of Request:</div>
+                            <div class="request-info-value"><?php echo date('d/m/Y', strtotime($request['request_date'])); ?></div>
+                        </div>
+                    </div>
+                    
+                    <div class="request-section-title">Client Information</div>
+                    
+                    <table class="request-table">
+                        <tr>
+                            <th width="30%">Client:</th>
+                            <td><?php echo $request['client_name']; ?></td>
+                        </tr>
+                    </table>
+                    
+                    <div class="request-section-title">Requestor Information</div>
+                    
+                    <table class="request-table">
+                        <tr>
+                            <th width="30%">Name:</th>
+                            <td><?php echo $request['requester_name']; ?></td>
+                        </tr>
+                        <tr>
+                            <th>Email:</th>
+                            <td><?php echo $request['requester_email']; ?></td>
+                        </tr>
+                        <tr>
+                            <th>No. Tel:</th>
+                            <td><?php echo $request['requester_phone']; ?></td>
+                        </tr>
+                        <tr>
+                            <th>Department/Section:</th>
+                            <td><?php echo $request['department'] ?: 'N/A'; ?></td>
+                        </tr>
+                    </table>
+                    
+                    <div class="request-section-title">Request Details</div>
+                    
+                    <table class="request-table">
+                        <tr>
+                            <th width="30%">Category of Use:</th>
+                            <td>
+                                <div>
+                                    <span class="request-checkbox <?php echo ($request['category'] == 'IT Hardware') ? 'checked' : ''; ?>"></span>
                                     IT Hardware (PC, Printer, etc)
                                 </div>
-                                <div class="category-option">
-                                    <span class="category-checkbox <?php echo ($request['category'] == 'Network / Internet / Security') ? 'checked' : ''; ?>"></span>
+                                <div style="margin-top: 5px;">
+                                    <span class="request-checkbox <?php echo ($request['category'] == 'Network / Internet / Security') ? 'checked' : ''; ?>"></span>
                                     Network / Internet / Security
                                 </div>
-                                <div class="category-option">
-                                    <span class="category-checkbox <?php echo ($request['category'] == 'Software / Application') ? 'checked' : ''; ?>"></span>
+                                <div style="margin-top: 5px;">
+                                    <span class="request-checkbox <?php echo ($request['category'] == 'Software / Application') ? 'checked' : ''; ?>"></span>
                                     Software / Application
                                 </div>
-                                <div class="category-option">
-                                    <span class="category-checkbox <?php echo ($request['category'] == 'Other') ? 'checked' : ''; ?>"></span>
+                                <div style="margin-top: 5px;">
+                                    <span class="request-checkbox <?php echo ($request['category'] == 'Other') ? 'checked' : ''; ?>"></span>
                                     Others
                                 </div>
-                            </div>
-                            
-                            <?php if ($request['category'] == 'IT Hardware' && (!empty($hardware_details) || !empty($device_name))): ?>
-                                <div class="hardware-details">
-                                    <?php if (!empty($hardware_details)): ?>
-                                    <div class="hardware-details-item">
-                                        <div class="hardware-details-label">Hardware Type:</div>
-                                        <div class="hardware-details-value"><?php echo $hardware_details; ?></div>
+                                
+                                <?php if ($request['category'] == 'IT Hardware' && (!empty($hardware_details) || !empty($device_name))): ?>
+                                    <div style="margin-top: 10px; padding-left: 15px; border-left: 3px solid var(--request-primary);">
+                                        <?php if (!empty($hardware_details)): ?>
+                                        <div style="margin-bottom: 5px;">
+                                            <strong>Hardware Type:</strong> <?php echo $hardware_details; ?>
+                                        </div>
+                                        <?php endif; ?>
+                                        
+                                        <?php if (!empty($device_name)): ?>
+                                        <div>
+                                            <strong>Device Name:</strong> <?php echo $device_name; ?>
+                                        </div>
+                                        <?php endif; ?>
                                     </div>
-                                    <?php endif; ?>
-                                    
-                                    <?php if (!empty($device_name)): ?>
-                                    <div class="hardware-details-item">
-                                        <div class="hardware-details-label">Device Name:</div>
-                                        <div class="hardware-details-value"><?php echo $device_name; ?></div>
+                                <?php endif; ?>
+                                
+                                <?php if ($request['category'] == 'Other' && !empty($request['other_details'])): ?>
+                                    <div style="margin-top: 10px;">
+                                        <strong>Others Details:</strong> <?php echo $request['other_details']; ?>
                                     </div>
-                                    <?php endif; ?>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Priority Level:</th>
+                            <td>
+                                <div style="display: flex; gap: 15px;">
+                                    <div style="padding: 5px 15px; border: 1px solid <?php echo ($request['priority'] == 'LOW') ? 'var(--success)' : 'var(--request-table-border)'; ?>; border-radius: 4px; background-color: <?php echo ($request['priority'] == 'LOW') ? 'rgba(16, 185, 129, 0.1)' : 'transparent'; ?>; color: <?php echo ($request['priority'] == 'LOW') ? 'var(--success)' : 'inherit'; ?>;">
+                                        LOW
+                                    </div>
+                                    <div style="padding: 5px 15px; border: 1px solid <?php echo ($request['priority'] == 'MEDIUM') ? 'var(--warning)' : 'var(--request-table-border)'; ?>; border-radius: 4px; background-color: <?php echo ($request['priority'] == 'MEDIUM') ? 'rgba(245, 158, 11, 0.1)' : 'transparent'; ?>; color: <?php echo ($request['priority'] == 'MEDIUM') ? 'var(--warning)' : 'inherit'; ?>;">
+                                        MEDIUM
+                                    </div>
+                                    <div style="padding: 5px 15px; border: 1px solid <?php echo ($request['priority'] == 'HIGH') ? 'var(--danger)' : 'var(--request-table-border)'; ?>; border-radius: 4px; background-color: <?php echo ($request['priority'] == 'HIGH') ? 'rgba(239, 68, 68, 0.1)' : 'transparent'; ?>; color: <?php echo ($request['priority'] == 'HIGH') ? 'var(--danger)' : 'inherit'; ?>;">
+                                        HIGH
+                                    </div>
                                 </div>
-                            <?php endif; ?>
-                            
-                            <?php if ($request['category'] == 'Other' && !empty($request['other_details'])): ?>
-                                <div style="margin-top: 0.75rem;">
-                                    <strong>Others Details:</strong> <?php echo $request['other_details']; ?>
-                                </div>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="form-label">Priority Level:</td>
-                        <td class="form-value">
-                            <div class="priority-options">
-                                <div class="priority-option <?php echo ($request['priority'] == 'LOW') ? 'selected low' : ''; ?>">
-                                    LOW
-                                </div>
-                                <div class="priority-option <?php echo ($request['priority'] == 'MEDIUM') ? 'selected medium' : ''; ?>">
-                                    MEDIUM
-                                </div>
-                                <div class="priority-option <?php echo ($request['priority'] == 'HIGH') ? 'selected high' : ''; ?>">
-                                    HIGH
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="form-label">Description of Issues:</td>
-                        <td class="form-value">
-                            <div class="description-text"><?php echo nl2br($request['issue_description']); ?></div>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="form-label">Date of Request:</td>
-                        <td class="form-value"><?php echo date('d-m-Y', strtotime($request['request_date'])); ?></td>
-                    </tr>
-                </table>
-                
-                <!-- Terms and Conditions Section -->
-                <div class="terms-container">
-                    <div class="terms-title">
-                        <i class="fas fa-exclamation-triangle"></i> Terms and Conditions
-                    </div>
-                    <div class="terms-content">
-                        <p><strong>PLEASE READ CAREFULLY:</strong> By submitting this maintenance request, the client acknowledges and agrees to the following terms and conditions:</p>
-                        
-                        <?php
-                        // Format company name for display
-                        $companyDisplay = $request['company'] == 'kyrol' ? 'Kyrol Security Labs' : 'Kaysix Sdn Bhd';
-                        ?>
-                        
-                        <p>1. <strong>Limited Liability:</strong> <?php echo $companyDisplay; ?> cannot take full responsibility for any device submitted for maintenance or repair. We will exercise reasonable care but are not liable for any data loss, hardware damage, or other issues that may arise during the maintenance process.</p>
-                        
-                        <p>2. <strong>Data Backup:</strong> It is the client's responsibility to back up all data before submitting any device for maintenance. <?php echo $companyDisplay; ?> is not responsible for any data loss that may occur during the maintenance or repair process.</p>
-                        
-                        <p>3. <strong>Pre-existing Conditions:</strong> <?php echo $companyDisplay; ?> is not liable for any pre-existing hardware or software issues, damage, or defects that are discovered during the maintenance process.</p>
-                        
-                        <p>4. <strong>Service Limitations:</strong> <?php echo $companyDisplay; ?> reserves the right to refuse service for devices that are deemed beyond repair, have been tampered with, or present a safety hazard.</p>
-                        
-                        <p>5. <strong>Agreement:</strong> By proceeding with this maintenance request, the client acknowledges that they have read, understood, and agreed to these terms and conditions.</p>
-                    </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Description of Issues:</th>
+                            <td><?php echo nl2br($request['issue_description']); ?></td>
+                        </tr>
+                    </table>
+                    
+                    <div class="request-section-title">Terms and Conditions</div>
+                    
+                    <table class="request-table">
+                        <tr>
+                            <td>
+                                <p><strong>PLEASE READ CAREFULLY:</strong> By submitting this maintenance request, the client acknowledges and agrees to the following terms and conditions:</p>
+                                
+                                <?php
+                                // Format company name for display
+                                $companyDisplay = $request['company'] == 'kyrol' ? 'Kyrol Security Labs' : 'Kaysix Sdn Bhd';
+                                ?>
+                                
+                                <p style="margin-top: 10px;">1. <strong>Limited Liability:</strong> <?php echo $companyDisplay; ?> cannot take full responsibility for any device submitted for maintenance or repair. We will exercise reasonable care but are not liable for any data loss, hardware damage, or other issues that may arise during the maintenance process.</p>
+                                
+                                <p style="margin-top: 10px;">2. <strong>Data Backup:</strong> It is the client's responsibility to back up all data before submitting any device for maintenance. <?php echo $companyDisplay; ?> is not responsible for any data loss that may occur during the maintenance or repair process.</p>
+                                
+                                <p style="margin-top: 10px;">3. <strong>Pre-existing Conditions:</strong> <?php echo $companyDisplay; ?> is not liable for any pre-existing hardware or software issues, damage, or defects that are discovered during the maintenance process.</p>
+                                
+                                <p style="margin-top: 10px;">4. <strong>Service Limitations:</strong> <?php echo $companyDisplay; ?> reserves the right to refuse service for devices that are deemed beyond repair, have been tampered with, or present a safety hazard.</p>
+                                
+                                <p style="margin-top: 10px;">5. <strong>Agreement:</strong> By proceeding with this maintenance request, the client acknowledges that they have read, understood, and agreed to these terms and conditions.</p>
+                            </td>
+                        </tr>
+                    </table>
                 </div>
                 
                 <div class="form-actions">

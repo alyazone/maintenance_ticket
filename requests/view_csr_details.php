@@ -2,13 +2,12 @@
 include '../config/db.php';
 session_start();
 
-
 if (!isset($_SESSION['user'])) {
     header("Location: ../auth/login.php");
     exit();
 }
 
-// check if request ID is provided
+// Check if request ID is provided
 if (!isset($_GET['id'])) {
     header("Location: view_request.php");
     exit();
@@ -16,7 +15,7 @@ if (!isset($_GET['id'])) {
 
 $request_id = mysqli_real_escape_string($conn, $_GET['id']);
 
-// get CSR details
+// Get CSR details
 $query = "SELECT c.*, cl.client_name, cl.address as client_address, cl.city as client_city, 
           cl.postcode as client_postcode, cl.state as client_state
           FROM csr_requests c 
@@ -24,7 +23,7 @@ $query = "SELECT c.*, cl.client_name, cl.address as client_address, cl.city as c
           WHERE c.id = $request_id";
 $result = mysqli_query($conn, $query);
 
-// check if CSR exists
+// Check if CSR exists
 if (mysqli_num_rows($result) == 0) {
     header("Location: view_request.php");
     exit();
@@ -32,11 +31,203 @@ if (mysqli_num_rows($result) == 0) {
 
 $csr = mysqli_fetch_assoc($result);
 
-// use client address details if CSR address is empty
+// Use client address details if CSR address is empty
 $address = !empty($csr['address']) ? $csr['address'] : $csr['client_address'];
 $city = !empty($csr['city']) ? $csr['city'] : $csr['client_city'];
 $postcode = !empty($csr['postcode']) ? $csr['postcode'] : $csr['client_postcode'];
 $state = !empty($csr['state']) ? $csr['state'] : $csr['client_state'];
+
+// Process signature upload
+$message = '';
+$error = '';
+
+// Check if the signature_upload table exists, if not create it
+$check_table_query = "SHOW TABLES LIKE 'signature_uploads'";
+$table_exists = mysqli_query($conn, $check_table_query);
+
+if (mysqli_num_rows($table_exists) == 0) {
+    // Create the table
+    $create_table_query = "CREATE TABLE signature_uploads (
+        id INT(11) AUTO_INCREMENT PRIMARY KEY,
+        csr_id INT(11) NOT NULL,
+        signature_type VARCHAR(50) NOT NULL,
+        signature_file VARCHAR(255) NOT NULL,
+        uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (csr_id) REFERENCES csr_requests(id) ON DELETE CASCADE
+    )";
+    
+    if (!mysqli_query($conn, $create_table_query)) {
+        $error = "Error creating signature table: " . mysqli_error($conn);
+    }
+}
+
+// Handle engineer signature upload
+if (isset($_POST['upload_engineer_signature'])) {
+    if (isset($_FILES['engineer_signature']) && $_FILES['engineer_signature']['error'] == 0) {
+        $allowed = ['jpg', 'jpeg', 'png', 'gif'];
+        $filename = $_FILES['engineer_signature']['name'];
+        $filetype = pathinfo($filename, PATHINFO_EXTENSION);
+        
+        // Verify file extension
+        if (in_array(strtolower($filetype), $allowed)) {
+            // Check if file already exists
+            $new_filename = 'engineer_signature_' . $request_id . '_' . time() . '.' . $filetype;
+            $upload_path = '../uploads/signatures/' . $new_filename;
+            
+            // Create directory if it doesn't exist
+            if (!file_exists('../uploads/signatures/')) {
+                mkdir('../uploads/signatures/', 0777, true);
+            }
+            
+            // Upload file
+            if (move_uploaded_file($_FILES['engineer_signature']['tmp_name'], $upload_path)) {
+                // Check if a signature already exists for this CSR
+                $check_query = "SELECT * FROM signature_uploads WHERE csr_id = $request_id AND signature_type = 'engineer'";
+                $check_result = mysqli_query($conn, $check_query);
+                
+                if (mysqli_num_rows($check_result) > 0) {
+                    // Update existing record
+                    $update_query = "UPDATE signature_uploads SET signature_file = '$new_filename' WHERE csr_id = $request_id AND signature_type = 'engineer'";
+                    if (mysqli_query($conn, $update_query)) {
+                        $message = "Engineer signature updated successfully.";
+                    } else {
+                        $error = "Error updating signature: " . mysqli_error($conn);
+                    }
+                } else {
+                    // Insert new record
+                    $insert_query = "INSERT INTO signature_uploads (csr_id, signature_type, signature_file) VALUES ($request_id, 'engineer', '$new_filename')";
+                    if (mysqli_query($conn, $insert_query)) {
+                        $message = "Engineer signature uploaded successfully.";
+                    } else {
+                        $error = "Error saving signature: " . mysqli_error($conn);
+                    }
+                }
+            } else {
+                $error = "Error uploading file.";
+            }
+        } else {
+            $error = "Invalid file type. Only JPG, JPEG, PNG and GIF files are allowed.";
+        }
+    } else {
+        $error = "Please select a file to upload.";
+    }
+}
+
+// Handle customer signature upload
+if (isset($_POST['upload_customer_signature'])) {
+    if (isset($_FILES['customer_signature']) && $_FILES['customer_signature']['error'] == 0) {
+        $allowed = ['jpg', 'jpeg', 'png', 'gif'];
+        $filename = $_FILES['customer_signature']['name'];
+        $filetype = pathinfo($filename, PATHINFO_EXTENSION);
+        
+        // Verify file extension
+        if (in_array(strtolower($filetype), $allowed)) {
+            // Check if file already exists
+            $new_filename = 'customer_signature_' . $request_id . '_' . time() . '.' . $filetype;
+            $upload_path = '../uploads/signatures/' . $new_filename;
+            
+            // Create directory if it doesn't exist
+            if (!file_exists('../uploads/signatures/')) {
+                mkdir('../uploads/signatures/', 0777, true);
+            }
+            
+            // Upload file
+            if (move_uploaded_file($_FILES['customer_signature']['tmp_name'], $upload_path)) {
+                // Check if a signature already exists for this CSR
+                $check_query = "SELECT * FROM signature_uploads WHERE csr_id = $request_id AND signature_type = 'customer'";
+                $check_result = mysqli_query($conn, $check_query);
+                
+                if (mysqli_num_rows($check_result) > 0) {
+                    // Update existing record
+                    $update_query = "UPDATE signature_uploads SET signature_file = '$new_filename' WHERE csr_id = $request_id AND signature_type = 'customer'";
+                    if (mysqli_query($conn, $update_query)) {
+                        $message = "Customer signature updated successfully.";
+                    } else {
+                        $error = "Error updating signature: " . mysqli_error($conn);
+                    }
+                } else {
+                    // Insert new record
+                    $insert_query = "INSERT INTO signature_uploads (csr_id, signature_type, signature_file) VALUES ($request_id, 'customer', '$new_filename')";
+                    if (mysqli_query($conn, $insert_query)) {
+                        $message = "Customer signature uploaded successfully.";
+                    } else {
+                        $error = "Error saving signature: " . mysqli_error($conn);
+                    }
+                }
+            } else {
+                $error = "Error uploading file.";
+            }
+        } else {
+            $error = "Invalid file type. Only JPG, JPEG, PNG and GIF files are allowed.";
+        }
+    } else {
+        $error = "Please select a file to upload.";
+    }
+}
+
+// Save customer feedback information
+if (isset($_POST['save_customer_feedback'])) {
+    $customer_name = mysqli_real_escape_string($conn, $_POST['customer_name']);
+    $customer_position = mysqli_real_escape_string($conn, $_POST['customer_position']);
+    $customer_phone = mysqli_real_escape_string($conn, $_POST['customer_phone']);
+    $customer_email = mysqli_real_escape_string($conn, $_POST['customer_email']);
+    
+    // Check if the customer_feedback column exists in the csr_requests table
+    $check_column_query = "SHOW COLUMNS FROM csr_requests LIKE 'customer_feedback'";
+    $column_exists = mysqli_query($conn, $check_column_query);
+    
+    if (mysqli_num_rows($column_exists) == 0) {
+        // Add the customer_feedback column
+        $add_column_query = "ALTER TABLE csr_requests ADD COLUMN customer_feedback TEXT";
+        mysqli_query($conn, $add_column_query);
+    }
+    
+    // Create JSON data for customer feedback
+    $feedback_data = json_encode([
+        'name' => $customer_name,
+        'position' => $customer_position,
+        'phone' => $customer_phone,
+        'email' => $customer_email
+    ]);
+    
+    // Update the CSR record
+    $update_query = "UPDATE csr_requests SET customer_feedback = '$feedback_data' WHERE id = $request_id";
+    if (mysqli_query($conn, $update_query)) {
+        $message = "Customer feedback saved successfully.";
+        // Refresh the CSR data
+        $result = mysqli_query($conn, "SELECT * FROM csr_requests WHERE id = $request_id");
+        $csr = mysqli_fetch_assoc($result);
+    } else {
+        $error = "Error saving customer feedback: " . mysqli_error($conn);
+    }
+}
+
+// Get existing signatures
+$engineer_signature = '';
+$customer_signature = '';
+
+$signatures_query = "SELECT * FROM signature_uploads WHERE csr_id = $request_id";
+$signatures_result = mysqli_query($conn, $signatures_query);
+
+if ($signatures_result && mysqli_num_rows($signatures_result) > 0) {
+    while ($signature = mysqli_fetch_assoc($signatures_result)) {
+        if ($signature['signature_type'] == 'engineer') {
+            $engineer_signature = $signature['signature_file'];
+        } elseif ($signature['signature_type'] == 'customer') {
+            $customer_signature = $signature['signature_file'];
+        }
+    }
+}
+
+// Get customer feedback data
+$customer_feedback = [];
+if (!empty($csr['customer_feedback'])) {
+    $customer_feedback = json_decode($csr['customer_feedback'], true);
+}
+
+// Determine which logo to use based on company
+$logoFile = ($csr['company'] == 'kaysix') ? 'kaysix-logo.png' : 'logo.png';
+$logoPath = "../assets/" . $logoFile;
 ?>
 
 <!DOCTYPE html>
@@ -440,6 +631,16 @@ body {
     border: 1px solid var(--csr-table-border);
     background-color: var(--csr-highlight);
     background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM34 90c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm56-76c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm28-65c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm23-11c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-6 60c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm29 22c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM32 63c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm57-13c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-9-21c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM60 91c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM35 41c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM12 60c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2z' fill='%23bfdbfe' fill-opacity='0.2' fill-rule='evenodd'/%3E%3C/svg%3E");
+    position: relative;
+}
+
+.signature-image {
+    max-width: 100%;
+    max-height: 100%;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
 }
 
 .customer-feedback-table td {
@@ -449,6 +650,105 @@ body {
 
 .customer-feedback-signature {
     height: 80px !important;
+}
+
+/* Signature Upload Styles */
+.signature-upload-section {
+    padding: 1.5rem;
+    border-top: 1px solid var(--gray-200);
+}
+
+.signature-upload-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--gray-800);
+    margin-bottom: 1rem;
+}
+
+.signature-upload-form {
+    background-color: var(--gray-50);
+    border: 1px solid var(--gray-200);
+    border-radius: 0.5rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.signature-upload-form h4 {
+    font-size: 1rem;
+    margin-bottom: 0.75rem;
+    color: var(--gray-700);
+}
+
+.form-group {
+    margin-bottom: 1rem;
+}
+
+.form-label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 500;
+    color: var(--gray-700);
+}
+
+.form-control {
+    width: 100%;
+    padding: 0.5rem;
+    border: 1px solid var(--gray-300);
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+}
+
+.form-control:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(26, 86, 219, 0.1);
+}
+
+.signature-preview {
+    margin-top: 1rem;
+    text-align: center;
+}
+
+.signature-preview img {
+    max-width: 100%;
+    max-height: 150px;
+    border: 1px solid var(--gray-300);
+    border-radius: 0.375rem;
+    padding: 0.5rem;
+    background-color: white;
+}
+
+.alert {
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+}
+
+.alert-success {
+    background-color: rgba(16, 185, 129, 0.1);
+    color: var(--success);
+    border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.alert-danger {
+    background-color: rgba(239, 68, 68, 0.1);
+    color: var(--danger);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.customer-feedback-form {
+    margin-top: 1rem;
+}
+
+.customer-feedback-form .form-row {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.customer-feedback-form .form-col {
+    flex: 1;
 }
 
 @media (max-width: 1024px) {
@@ -481,6 +781,11 @@ body {
     
     .main-content {
         margin-left: 80px;
+    }
+    
+    .customer-feedback-form .form-row {
+        flex-direction: column;
+        gap: 0.5rem;
     }
 }
 
@@ -548,7 +853,27 @@ body {
 }
 
 @media print {
-    .sidebar, .header, .back-link, .form-actions, .mobile-toggle, .overlay, .form-description {
+    @page {
+        margin: 0;
+        size: auto;
+    }
+
+    /* Hide browser's default header and footer */
+    @page {
+        margin: 0;
+    }
+    
+    body {
+        margin: 0;
+        padding: 15mm;
+    }
+    
+    /* Hide URL and page numbers */
+    html {
+        height: 100%;
+    }
+    
+    .sidebar, .header, .back-link, .form-actions, .mobile-toggle, .overlay, .form-description, .signature-upload-section {
         display: none !important;
     }
     
@@ -676,14 +1001,26 @@ body {
                 </div>
             </div>
             
+            <?php if (!empty($message)): ?>
+            <div class="alert alert-success">
+                <i class="fas fa-check-circle"></i> <?php echo $message; ?>
+            </div>
+            <?php endif; ?>
+            
+            <?php if (!empty($error)): ?>
+            <div class="alert alert-danger">
+                <i class="fas fa-exclamation-circle"></i> <?php echo $error; ?>
+            </div>
+            <?php endif; ?>
+            
             <!-- Regular View -->
             <div class="request-form">
                 <!--div class="form-header">
-                    <img src="../assets/logo.png" alt="Kyrol Logo" class="form-logo">
+                    <img src="<!?php echo $logoPath; ?>" alt="<!?php echo ($csr['company'] == 'kaysix') ? 'Kaysix' : 'Kyrol'; ?> Logo" class="form-logo">
                     <div class="ticket-id">
                         <i class="fas fa-file-alt"></i> CSR No.: <!?php echo $csr['csr_no']; ?>
                     </div>
-                </div-->
+                </div>
                 
                 <div class="form-title">
                     CUSTOMER SERVICE REPORT (CSR)
@@ -691,139 +1028,237 @@ body {
                 
                 <div class="form-description">
                     <p>This form contains the details of the submitted customer service report.</p>
-                </div>
+                </div-->
                 
                 <!-- PDF View (This will be shown when printing) -->
                 <div class="csr-pdf">
-    <div class="csr-header">
-        <img src="../assets/logo.png" alt="Kyrol Logo" class="csr-logo">
-        <div class="csr-number"><?php echo $csr['csr_no']; ?></div>
-    </div>
-    
-    <div class="csr-title-bar">
-        CUSTOMER SERVICE REPORT
-    </div>
-    
-    <div class="csr-info-grid">
-        <div class="csr-info-item">
-            <div class="csr-info-label">CSR No.:</div>
-            <div class="csr-info-value"><?php echo $csr['csr_no']; ?></div>
-        </div>
-        
-        <div class="csr-info-item">
-            <div class="csr-info-label">Date:</div>
-            <div class="csr-info-value"><?php echo date('d/m/Y', strtotime($csr['date'])); ?></div>
-        </div>
-        
-        <div class="csr-info-item" style="grid-column: 3 / span 2;">
-            <div class="csr-info-label">Address:</div>
-            <div class="csr-info-value"><?php echo strtoupper($address); ?></div>
-        </div>
-        
-        <div class="csr-info-item" style="grid-column: 1 / span 2;">
-            <div class="csr-info-label">Client Name:</div>
-            <div class="csr-info-value"><?php echo strtoupper($csr['client_name']); ?></div>
-        </div>
-        
-        <div class="csr-info-item">
-            <div class="csr-info-label">City:</div>
-            <div class="csr-info-value"><?php echo strtoupper($city); ?></div>
-        </div>
-        
-        <div class="csr-info-item">
-            <div class="csr-info-label">Postcode:</div>
-            <div class="csr-info-value"><?php echo $postcode; ?></div>
-        </div>
-        
-        <div class="csr-info-item">
-            <div class="csr-info-label">State:</div>
-            <div class="csr-info-value"><?php echo strtoupper($state); ?></div>
-        </div>
-        
-        <div class="csr-info-item">
-            <div class="csr-info-label">Status of Call:</div>
-            <div class="csr-info-value"><?php echo strtoupper($csr['status_of_call']); ?></div>
-        </div>
-        
-        <div class="csr-info-item" style="grid-column: 1 / span 2;">
-            <div class="csr-info-label">Instruction From:</div>
-            <div class="csr-info-value"><?php echo strtoupper($csr['instruction_from']); ?></div>
-        </div>
-    </div>
-    
-    <div class="csr-section-title">Service Details</div>
-    
-    <table class="csr-table">
-        <tr>
-            <th width="20%">Service Rendered:</th>
-            <td><?php echo nl2br($csr['service_rendered']); ?></td>
-        </tr>
-        <tr>
-            <th>Engineer Remarks:</th>
-            <td><?php echo nl2br($csr['engineer_remarks']); ?></td>
-        </tr>
-    </table>
-    
-    <div class="csr-section-title">Status after Service</div>
-    
-    <table class="csr-table">
-        <tr>
-            <th width="20%">Completed:</th>
-            <td>
-                <span class="csr-checkbox <?php echo ($csr['completed'] == 'Yes') ? 'checked' : ''; ?>"></span> YES
-                <span class="csr-checkbox <?php echo ($csr['completed'] == 'No') ? 'checked' : ''; ?>" style="margin-left: 20px;"></span> NO
-            </td>
-        </tr>
-        <?php if (!empty($csr['service_completed'])): ?>
-        <tr>
-            <th>Remark:</th>
-            <td>
-                <strong>Service completed:</strong> <?php echo $csr['service_completed']; ?>
-            </td>
-        </tr>
-        <?php endif; ?>
-    </table>
-    
-    <table class="csr-table">
-        <tr>
-            <th width="20%">Start of Service:</th>
-            <td width="30%"><?php echo date('d/m/Y H:i', strtotime($csr['start_service'])); ?></td>
-            <th width="20%">End of Service:</th>
-            <td width="30%"><?php echo date('d/m/Y H:i', strtotime($csr['end_service'])); ?></td>
-        </tr>
-        <tr>
-            <th>Name:</th>
-            <td><?php echo $csr['name']; ?></td>
-            <th rowspan="2">Signature:</th>
-            <td rowspan="2" class="csr-signature-box"></td>
-        </tr>
-        <tr>
-            <th>Designation:</th>
-            <td><?php echo $csr['designation']; ?></td>
-        </tr>
-    </table>
-    
-    <div class="csr-section-title">Customer Feedback</div>
-    
-    <table class="csr-table customer-feedback-table">
-        <tr>
-            <th width="20%">Signature:</th>
-            <td rowspan="5" class="customer-feedback-signature"></td>
-        </tr>
-        <tr>
-            <th>Name:</th>
-        </tr>
-        <tr>
-            <th>Position:</th>
-        </tr>
-        <tr>
-            <th>Phone/Fax:</th>
-        </tr>
-        <tr>
-            <th>Email:</th>
-        </tr>
-    </table>
-</div>
+                    <div class="csr-header">
+                        <img src="<?php echo $logoPath; ?>" alt="<?php echo ($csr['company'] == 'kaysix') ? 'Kaysix' : 'Kyrol'; ?> Logo" class="csr-logo">
+                        <div class="csr-number"><?php echo $csr['csr_no']; ?></div>
+                    </div>
+                    
+                    <div class="csr-title-bar">
+                        CUSTOMER SERVICE REPORT
+                    </div>
+                    
+                    <div class="csr-info-grid">
+                        <div class="csr-info-item">
+                            <div class="csr-info-label">CSR No.:</div>
+                            <div class="csr-info-value"><?php echo $csr['csr_no']; ?></div>
+                        </div>
+                        
+                        <div class="csr-info-item">
+                            <div class="csr-info-label">Date:</div>
+                            <div class="csr-info-value"><?php echo date('d/m/Y', strtotime($csr['date'])); ?></div>
+                        </div>
+                        
+                        <div class="csr-info-item" style="grid-column: 3 / span 2;">
+                            <div class="csr-info-label">Address:</div>
+                            <div class="csr-info-value"><?php echo strtoupper($address); ?></div>
+                        </div>
+                        
+                        <div class="csr-info-item" style="grid-column: 1 / span 2;">
+                            <div class="csr-info-label">Client Name:</div>
+                            <div class="csr-info-value"><?php echo strtoupper($csr['client_name']); ?></div>
+                        </div>
+                        
+                        <div class="csr-info-item">
+                            <div class="csr-info-label">City:</div>
+                            <div class="csr-info-value"><?php echo strtoupper($city); ?></div>
+                        </div>
+                        
+                        <div class="csr-info-item">
+                            <div class="csr-info-label">Postcode:</div>
+                            <div class="csr-info-value"><?php echo $postcode; ?></div>
+                        </div>
+                        
+                        <div class="csr-info-item">
+                            <div class="csr-info-label">State:</div>
+                            <div class="csr-info-value"><?php echo strtoupper($state); ?></div>
+                        </div>
+                        
+                        <div class="csr-info-item">
+                            <div class="csr-info-label">Status of Call:</div>
+                            <div class="csr-info-value"><?php echo strtoupper($csr['status_of_call']); ?></div>
+                        </div>
+                        
+                        <div class="csr-info-item" style="grid-column: 1 / span 2;">
+                            <div class="csr-info-label">Instruction From:</div>
+                            <div class="csr-info-value"><?php echo strtoupper($csr['instruction_from']); ?></div>
+                        </div>
+                    </div>
+                    
+                    <div class="csr-section-title">Service Details</div>
+                    
+                    <table class="csr-table">
+                        <tr>
+                            <th width="20%">Service Rendered:</th>
+                            <td><?php echo nl2br($csr['service_rendered']); ?></td>
+                        </tr>
+                        <tr>
+                            <th>Engineer Remarks:</th>
+                            <td><?php echo nl2br($csr['engineer_remarks']); ?></td>
+                        </tr>
+                    </table>
+                    
+                    <div class="csr-section-title">Status after Service</div>
+                    
+                    <table class="csr-table">
+                        <tr>
+                            <th width="20%">Completed:</th>
+                            <td>
+                                <span class="csr-checkbox <?php echo ($csr['completed'] == 'Yes') ? 'checked' : ''; ?>"></span> YES
+                                <span class="csr-checkbox <?php echo ($csr['completed'] == 'No') ? 'checked' : ''; ?>" style="margin-left: 20px;"></span> NO
+                            </td>
+                        </tr>
+                        <?php if (!empty($csr['service_completed'])): ?>
+                        <tr>
+                            <th>Remark:</th>
+                            <td>
+                                <strong>Service completed:</strong> <?php echo $csr['service_completed']; ?>
+                            </td>
+                        </tr>
+                        <?php endif; ?>
+                    </table>
+                    
+                    <table class="csr-table">
+                        <tr>
+                            <th width="20%">Start of Service:</th>
+                            <td width="30%"><?php echo date('d/m/Y H:i', strtotime($csr['start_service'])); ?></td>
+                            <th width="20%">End of Service:</th>
+                            <td width="30%"><?php echo date('d/m/Y H:i', strtotime($csr['end_service'])); ?></td>
+                        </tr>
+                        <tr>
+                            <th>Name:</th>
+                            <td><?php echo $csr['name']; ?></td>
+                            <th rowspan="2">Signature:</th>
+                            <td rowspan="2" class="csr-signature-box">
+                                <?php if (!empty($engineer_signature)): ?>
+                                <img src="../uploads/signatures/<?php echo $engineer_signature; ?>" alt="Engineer Signature" class="signature-image">
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Designation:</th>
+                            <td><?php echo $csr['designation']; ?></td>
+                        </tr>
+                    </table>
+                    
+                    <div class="csr-section-title">Customer Feedback</div>
+                    
+                    <table class="csr-table customer-feedback-table">
+                        <tr>
+                            <th width="20%">Signature:</th>
+                            <td rowspan="5" class="customer-feedback-signature">
+                                <?php if (!empty($customer_signature)): ?>
+                                <img src="../uploads/signatures/<?php echo $customer_signature; ?>" alt="Customer Signature" class="signature-image">
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Name:</th>
+                            <td><?php echo isset($customer_feedback['name']) ? $customer_feedback['name'] : ''; ?></td>
+                        </tr>
+                        <tr>
+                            <th>Position:</th>
+                            <td><?php echo isset($customer_feedback['position']) ? $customer_feedback['position'] : ''; ?></td>
+                        </tr>
+                        <tr>
+                            <th>Phone/Fax:</th>
+                            <td><?php echo isset($customer_feedback['phone']) ? $customer_feedback['phone'] : ''; ?></td>
+                        </tr>
+                        <tr>
+                            <th>Email:</th>
+                            <td><?php echo isset($customer_feedback['email']) ? $customer_feedback['email'] : ''; ?></td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <!-- Signature Upload Section -->
+                <div class="signature-upload-section">
+                    <div class="signature-upload-title">
+                        <i class="fas fa-signature"></i> Signature Management
+                    </div>
+                    
+                    <div class="signature-upload-form">
+                        <h4>Engineer Signature</h4>
+                        <form method="POST" enctype="multipart/form-data">
+                            <div class="form-group">
+                                <label for="engineer_signature" class="form-label">Upload Signature Image</label>
+                                <input type="file" id="engineer_signature" name="engineer_signature" class="form-control" accept="image/*" required>
+                                <small style="color: var(--gray-500);">Accepted formats: JPG, JPEG, PNG, GIF</small>
+                            </div>
+                            
+                            <?php if (!empty($engineer_signature)): ?>
+                            <div class="signature-preview">
+                                <p>Current Signature:</p>
+                                <img src="../uploads/signatures/<?php echo $engineer_signature; ?>" alt="Engineer Signature">
+                            </div>
+                            <?php endif; ?>
+                            
+                            <button type="submit" name="upload_engineer_signature" class="btn btn-primary">
+                                <?php echo !empty($engineer_signature) ? 'Update Signature' : 'Upload Signature'; ?>
+                            </button>
+                        </form>
+                    </div>
+                    
+                    <div class="signature-upload-form">
+                        <h4>Customer Signature & Feedback</h4>
+                        <form method="POST" enctype="multipart/form-data">
+                            <div class="form-group">
+                                <label for="customer_signature" class="form-label">Upload Customer Signature</label>
+                                <input type="file" id="customer_signature" name="customer_signature" class="form-control" accept="image/*" required>
+                                <small style="color: var(--gray-500);">Accepted formats: JPG, JPEG, PNG, GIF</small>
+                            </div>
+                            
+                            <?php if (!empty($customer_signature)): ?>
+                            <div class="signature-preview">
+                                <p>Current Signature:</p>
+                                <img src="../uploads/signatures/<?php echo $customer_signature; ?>" alt="Customer Signature">
+                            </div>
+                            <?php endif; ?>
+                            
+                            <button type="submit" name="upload_customer_signature" class="btn btn-primary">
+                                <?php echo !empty($customer_signature) ? 'Update Signature' : 'Upload Signature'; ?>
+                            </button>
+                        </form>
+                        
+                        <div class="customer-feedback-form">
+                            <h4>Customer Information</h4>
+                            <form method="POST">
+                                <div class="form-row">
+                                    <div class="form-col">
+                                        <div class="form-group">
+                                            <label for="customer_name" class="form-label">Name</label>
+                                            <input type="text" id="customer_name" name="customer_name" class="form-control" value="<?php echo isset($customer_feedback['name']) ? $customer_feedback['name'] : ''; ?>">
+                                        </div>
+                                    </div>
+                                    <div class="form-col">
+                                        <div class="form-group">
+                                            <label for="customer_position" class="form-label">Position</label>
+                                            <input type="text" id="customer_position" name="customer_position" class="form-control" value="<?php echo isset($customer_feedback['position']) ? $customer_feedback['position'] : ''; ?>">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-col">
+                                        <div class="form-group">
+                                            <label for="customer_phone" class="form-label">Phone/Fax</label>
+                                            <input type="text" id="customer_phone" name="customer_phone" class="form-control" value="<?php echo isset($customer_feedback['phone']) ? $customer_feedback['phone'] : ''; ?>">
+                                        </div>
+                                    </div>
+                                    <div class="form-col">
+                                        <div class="form-group">
+                                            <label for="customer_email" class="form-label">Email</label>
+                                            <input type="email" id="customer_email" name="customer_email" class="form-control" value="<?php echo isset($customer_feedback['email']) ? $customer_feedback['email'] : ''; ?>">
+                                        </div>
+                                    </div>
+                                </div>
+                                <button type="submit" name="save_customer_feedback" class="btn btn-primary">Save Customer Information</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
                 
                 <div class="form-actions">
                     <a href="view_request.php" class="btn btn-secondary">
@@ -866,6 +1301,41 @@ body {
         }
         
         window.addEventListener('resize', adjustSidebar);
+        
+        // Preview uploaded signature
+        document.getElementById('engineer_signature').addEventListener('change', function(e) {
+            previewSignature(this, 'engineer');
+        });
+        
+        document.getElementById('customer_signature').addEventListener('change', function(e) {
+            previewSignature(this, 'customer');
+        });
+        
+        function previewSignature(input, type) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    const previewContainer = input.closest('form').querySelector('.signature-preview');
+                    
+                    if (!previewContainer) {
+                        const newPreview = document.createElement('div');
+                        newPreview.className = 'signature-preview';
+                        newPreview.innerHTML = `
+                            <p>Preview:</p>
+                            <img src="${e.target.result}" alt="${type} Signature Preview">
+                        `;
+                        input.closest('.form-group').after(newPreview);
+                    } else {
+                        const img = previewContainer.querySelector('img');
+                        previewContainer.querySelector('p').textContent = 'Preview:';
+                        img.src = e.target.result;
+                    }
+                }
+                
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
     </script>
 </body>
 </html>

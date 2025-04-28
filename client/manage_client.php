@@ -2,7 +2,7 @@
 include '../config/db.php';
 session_start();
 
-
+// If not logged in
 if (!isset($_SESSION['user'])) {
     header("Location: ../auth/login.php");
     exit();
@@ -11,13 +11,13 @@ if (!isset($_SESSION['user'])) {
 $success_message = "";
 $error_message = "";
 
-// get negeri for dropdown
+// Get Malaysian states for dropdown
 $states = [
-    'Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan', 
-    'Pahang', 'Penang', 'Perak', 'Perlis', 'Sabah', 'Sarawak', 'Selangor', 'Terengganu'
+    'Johor', 'Kedah', 'Kelantan', 'Kuala Lumpur', 'Labuan', 'Melaka', 'Negeri Sembilan', 
+    'Pahang', 'Penang', 'Perak', 'Perlis', 'Putrajaya', 'Sabah', 'Sarawak', 'Selangor', 'Terengganu'
 ];
 
-// add client
+// Add Client
 if (isset($_POST['add_client'])) {
     $client_name = mysqli_real_escape_string($conn, $_POST['client_name']);
     $email = mysqli_real_escape_string($conn, $_POST['email']);
@@ -42,7 +42,7 @@ if (isset($_POST['add_client'])) {
     }
 }
 
-// update client
+// Update Client
 if (isset($_POST['update_client'])) {
     $client_id = mysqli_real_escape_string($conn, $_POST['client_id']);
     $updated_name = mysqli_real_escape_string($conn, $_POST['updated_name']);
@@ -76,23 +76,95 @@ if (isset($_POST['update_client'])) {
     }
 }
 
-// delete client
+// Process client deletion
+if (isset($_POST['confirm_delete'])) {
+    $client_id = mysqli_real_escape_string($conn, $_POST['client_id']);
+    $delete_option = mysqli_real_escape_string($conn, $_POST['delete_option']);
+    
+    // Start transaction
+    mysqli_begin_transaction($conn);
+    
+    try {
+        // Option 1: Delete client and all associated requests
+        if ($delete_option == 'delete_all') {
+            // Delete associated maintenance requests
+            $delete_requests = mysqli_query($conn, "DELETE FROM requests WHERE client_id = $client_id");
+            if (!$delete_requests) {
+                throw new Exception("Error deleting maintenance requests: " . mysqli_error($conn));
+            }
+            
+            // Delete associated CSR requests
+            $delete_csr = mysqli_query($conn, "DELETE FROM csr_requests WHERE client_id = $client_id");
+            if (!$delete_csr) {
+                throw new Exception("Error deleting CSR requests: " . mysqli_error($conn));
+            }
+            
+            // Delete the client
+            $delete_client = mysqli_query($conn, "DELETE FROM clients WHERE id = $client_id");
+            if (!$delete_client) {
+                throw new Exception("Error deleting client: " . mysqli_error($conn));
+            }
+            
+            $success_message = "Client and all associated requests deleted successfully";
+        }
+        // Option 2: Delete client but keep requests (set client_id to NULL)
+        else if ($delete_option == 'keep_requests') {
+            // Update maintenance requests to set client_id to NULL
+            $update_requests = mysqli_query($conn, "UPDATE requests SET client_id = NULL WHERE client_id = $client_id");
+            if (!$update_requests) {
+                throw new Exception("Error updating maintenance requests: " . mysqli_error($conn));
+            }
+            
+            // Update CSR requests to set client_id to NULL
+            $update_csr = mysqli_query($conn, "UPDATE csr_requests SET client_id = NULL WHERE client_id = $client_id");
+            if (!$update_csr) {
+                throw new Exception("Error updating CSR requests: " . mysqli_error($conn));
+            }
+            
+            // Delete the client
+            $delete_client = mysqli_query($conn, "DELETE FROM clients WHERE id = $client_id");
+            if (!$delete_client) {
+                throw new Exception("Error deleting client: " . mysqli_error($conn));
+            }
+            
+            $success_message = "Client deleted successfully. Associated requests have been preserved.";
+        }
+        
+        // Commit transaction
+        mysqli_commit($conn);
+    } catch (Exception $e) {
+        // Rollback transaction on error
+        mysqli_rollback($conn);
+        $error_message = "Error during deletion: " . $e->getMessage();
+    }
+}
+
+// Check if client has associated requests (for delete confirmation modal)
 if (isset($_GET['delete'])) {
     $id = mysqli_real_escape_string($conn, $_GET['delete']);
     
-    // check if client is used in any requests
+    // Check if client is used in any requests
     $check_query = mysqli_query($conn, "SELECT COUNT(*) as count FROM requests WHERE client_id = $id");
     $check_result = mysqli_fetch_assoc($check_query);
     
-    // check if client is used in any CSR requests
+    // Also check if client is used in any CSR requests
     $check_csr_query = mysqli_query($conn, "SELECT COUNT(*) as count FROM csr_requests WHERE client_id = $id");
     $check_csr_result = mysqli_fetch_assoc($check_csr_query);
     
     $total_count = $check_result['count'] + $check_csr_result['count'];
     
+    // Get client name for the confirmation modal
+    $client_query = mysqli_query($conn, "SELECT client_name FROM clients WHERE id = $id");
+    $client_data = mysqli_fetch_assoc($client_query);
+    $client_name = $client_data['client_name'];
+    
+    // If client has associated requests, show the deletion options modal
     if ($total_count > 0) {
-        $error_message = "Cannot delete client because it is associated with existing requests";
+        $show_delete_modal = true;
+        $client_id_to_delete = $id;
+        $associated_request_count = $total_count;
     } else {
+        // If no associated requests, delete the client directly
         if (mysqli_query($conn, "DELETE FROM clients WHERE id=$id")) {
             $success_message = "Client deleted successfully";
         } else {
@@ -101,7 +173,7 @@ if (isset($_GET['delete'])) {
     }
 }
 
-// get all clients
+// Get all clients
 $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name ASC");
 ?>
 
@@ -132,9 +204,12 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
             --gray-900: #111827;
             --danger: #ef4444;
             --danger-hover: #dc2626;
+            --danger-light: #fee2e2;
             --success: #10b981;
             --success-hover: #059669;
+            --success-light: #d1fae5;
             --warning: #f59e0b;
+            --warning-light: #fef3c7;
             --info: #3b82f6;
         }
         
@@ -267,13 +342,22 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
         }
         
         .alert-danger {
-            background-color: #fee2e2;
+            background-color: var(--danger-light);
             border-color: var(--danger);
             color: #b91c1c;
         }
+
+        .alert-danger a {
+            font-weight: 600;
+            text-decoration: underline;
+        }
+
+        .alert-danger a:hover {
+            color: var(--danger);
+        }
         
         .alert-success {
-            background-color: #d1fae5;
+            background-color: var(--success-light);
             border-color: var(--success);
             color: #065f46;
         }
@@ -306,7 +390,7 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
         .card-title i {
             margin-right: 0.75rem;
             color: var(--primary);
-        }
+            }
         
         .card-body {
             padding: 1.5rem;
@@ -450,6 +534,16 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
         .btn-danger:hover {
             background-color: var(--danger-hover);
             border-color: var(--danger-hover);
+        }
+
+        .btn-secondary {
+            color: var(--gray-700);
+            background-color: var(--gray-200);
+            border-color: var(--gray-300);
+        }
+        
+        .btn-secondary:hover {
+            background-color: var(--gray-300);
         }
         
         .btn-sm {
@@ -599,6 +693,268 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
         .accordion.active .accordion-icon {
             transform: rotate(180deg);
         }
+
+        /* Modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 100;
+            overflow: auto;
+            padding: 50px 0;
+        }
+
+        .modal.active {
+            display: block;
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 0 auto;
+            max-width: 550px;
+            border-radius: 0.75rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .modal-header {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid var(--gray-200);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: var(--gray-50);
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--gray-900);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .modal-title i {
+            color: var(--danger);
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.25rem;
+            color: var(--gray-500);
+            cursor: pointer;
+            width: 2rem;
+            height: 2rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .modal-close:hover {
+            background-color: var(--gray-200);
+            color: var(--gray-700);
+        }
+
+        .modal-body {
+            padding: 2rem;
+        }
+
+        .modal-message {
+            margin-bottom: 1.5rem;
+            font-size: 1rem;
+            color: var(--gray-700);
+            line-height: 1.6;
+        }
+
+        .modal-client-name {
+            font-weight: 600;
+            color: var(--gray-900);
+        }
+
+        .modal-request-count {
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .delete-options {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+
+        .delete-option {
+            border: 2px solid var(--gray-200);
+            border-radius: 0.5rem;
+            padding: 0;
+            overflow: hidden;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .delete-option:hover {
+            border-color: var(--primary-light);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .delete-option input[type="radio"] {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .delete-option input[type="radio"]:checked + .delete-option-label {
+            border-color: var(--primary);
+            background-color: var(--primary-light);
+        }
+
+        .delete-option input[type="radio"]:checked + .delete-option-label::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background-color: var(--primary);
+        }
+
+        .delete-option input[type="radio"]:checked + .delete-option-label .delete-option-radio {
+            border-color: var(--primary);
+            background-color: var(--primary);
+        }
+
+        .delete-option input[type="radio"]:checked + .delete-option-label .delete-option-radio::after {
+            transform: scale(1);
+        }
+
+        .delete-option-label {
+            display: flex;
+            padding: 1.25rem;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+        }
+
+        .delete-option-radio {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid var(--gray-400);
+            margin-right: 1rem;
+            position: relative;
+            flex-shrink: 0;
+            margin-top: 0.25rem;
+            transition: all 0.2s;
+        }
+
+        .delete-option-radio::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: white;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            transition: transform 0.2s;
+        }
+
+        .delete-option-content {
+            flex: 1;
+        }
+
+        .delete-option-title {
+            font-weight: 600;
+            color: var(--gray-900);
+            margin-bottom: 0.5rem;
+            font-size: 1.05rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .delete-option-title i {
+            font-size: 1rem;
+        }
+
+        .delete-option-description {
+            color: var(--gray-600);
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .delete-option-safe .delete-option-title i {
+            color: var(--success);
+        }
+
+        .delete-option-danger .delete-option-title i {
+            color: var(--danger);
+        }
+
+        .warning-badge {
+            display: inline-flex;
+            align-items: center;
+            background-color: var(--danger-light);
+            color: var(--danger);
+            padding: 0.25rem 0.75rem;
+            border-radius: 1rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-left: 0.5rem;
+        }
+
+        .warning-text {
+            color: var(--danger);
+            font-weight: 600;
+        }
+
+        .modal-footer {
+            padding: 1.5rem 2rem;
+            border-top: 1px solid var(--gray-200);
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+            background-color: var(--gray-50);
+        }
+
+        .btn-modal-cancel {
+            color: var(--gray-700);
+            background-color: white;
+            border: 1px solid var(--gray-300);
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn-modal-cancel:hover {
+            background-color: var(--gray-100);
+        }
+
+        .btn-modal-delete {
+            color: white;
+            background-color: var(--danger);
+            border: 1px solid var(--danger);
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn-modal-delete:hover {
+            background-color: var(--danger-hover);
+        }
         
         @media (max-width: 1024px) {
             .sidebar {
@@ -696,6 +1052,15 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
             
             .form-col {
                 width: 100%;
+            }
+
+            .modal-content {
+                margin: 0 1rem;
+                max-width: calc(100% - 2rem);
+            }
+
+            .delete-option-label {
+                padding: 1rem;
             }
         }
     </style>
@@ -987,7 +1352,7 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
                                                 ?>
                                             </td>
                                             <td>
-                                                <a href="?delete=<?php echo $client['id']; ?>" class="btn btn-danger btn-sm" onclick="return confirm('Are you sure you want to delete this client? This action cannot be undone.')">
+                                                <a href="?delete=<?php echo $client['id']; ?>" class="btn btn-danger btn-sm">
                                                     <i class="fas fa-trash"></i> Delete
                                                 </a>
                                             </td>
@@ -1012,8 +1377,68 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
         </div>
     </div>
     
+    <!-- Delete Confirmation Modal -->
+    <?php if (isset($show_delete_modal) && $show_delete_modal): ?>
+    <div class="modal active" id="deleteModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">
+                    <i class="fas fa-exclamation-triangle"></i> Delete Client
+                </h3>
+                <button type="button" class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-message">
+                    The client <span class="modal-client-name"><?php echo $client_name; ?></span> has <span class="modal-request-count"><?php echo $associated_request_count; ?></span> associated request(s). How would you like to proceed?
+                </div>
+                
+                <form method="POST" action="" id="deleteForm">
+                    <input type="hidden" name="client_id" value="<?php echo $client_id_to_delete; ?>">
+                    
+                    <div class="delete-options">
+                        <div class="delete-option delete-option-safe">
+                            <input type="radio" id="keep_requests" name="delete_option" value="keep_requests" checked>
+                            <label for="keep_requests" class="delete-option-label">
+                                <span class="delete-option-radio"></span>
+                                <div class="delete-option-content">
+                                    <div class="delete-option-title">
+                                        <i class="fas fa-shield-alt"></i> Delete client only
+                                    </div>
+                                    <div class="delete-option-description">
+                                        Delete the client information but keep all associated requests. The requests will no longer be associated with any client.
+                                    </div>
+                                </div>
+                            </label>
+                        </div>
+                        
+                        <div class="delete-option delete-option-danger">
+                            <input type="radio" id="delete_all" name="delete_option" value="delete_all">
+                            <label for="delete_all" class="delete-option-label">
+                                <span class="delete-option-radio"></span>
+                                <div class="delete-option-content">
+                                    <div class="delete-option-title">
+                                        <i class="fas fa-trash-alt"></i> Delete client and all requests
+                                        <span class="warning-badge">Caution</span>
+                                    </div>
+                                    <div class="delete-option-description">
+                                        <span class="warning-text">Warning:</span> This will permanently delete the client AND all associated requests. This action cannot be undone.
+                                    </div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-modal-cancel" onclick="closeModal()">Cancel</button>
+                <button type="button" class="btn-modal-delete" onclick="confirmDelete()">Delete</button>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+    
     <script>
-        // mobile menu toggle
+        // Mobile menu toggle
         const mobileToggle = document.getElementById('mobile-toggle');
         const sidebar = document.getElementById('sidebar');
         const overlay = document.getElementById('overlay');
@@ -1028,7 +1453,7 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
             overlay.classList.remove('active');
         });
         
-        // accordion functionality
+        // Accordion functionality
         const accordions = document.querySelectorAll('.accordion');
         
         accordions.forEach(accordion => {
@@ -1039,7 +1464,7 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
             });
         });
         
-        // sidebar
+        // Responsive sidebar
         function adjustSidebar() {
             if (window.innerWidth <= 768) {
                 sidebar.classList.remove('active');
@@ -1048,6 +1473,35 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
         }
         
         window.addEventListener('resize', adjustSidebar);
+        
+        // Modal functions
+        function closeModal() {
+            const modal = document.getElementById('deleteModal');
+            if (modal) {
+                modal.classList.remove('active');
+                window.location.href = 'manage_client.php';
+            }
+        }
+        
+        function confirmDelete() {
+            const form = document.getElementById('deleteForm');
+            if (form) {
+                // Add a hidden input field for confirm_delete
+                const hiddenInput = document.createElement('input');
+                hiddenInput.type = 'hidden';
+                hiddenInput.name = 'confirm_delete';
+                hiddenInput.value = '1';
+                form.appendChild(hiddenInput);
+                
+                // Log form data for debugging
+                console.log('Submitting form with option:', form.querySelector('input[name="delete_option"]:checked').value);
+                
+                // Submit the form
+                form.submit();
+            } else {
+                console.error("Delete form not found");
+            }
+        }
     </script>
 </body>
 </html>

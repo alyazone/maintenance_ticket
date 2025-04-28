@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Apr 24, 2025 at 03:55 AM
+-- Generation Time: Apr 25, 2025 at 11:58 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -87,7 +87,9 @@ INSERT INTO `csr_requests` (`id`, `csr_no`, `client_id`, `company`, `date`, `add
 (8, 'K6X/2025/CSR/00002', 6, 'kaysix', '2025-04-24', 'No. 4, jalan kesjudfsmsms', 'Selangor', 'Beranang', '43700', 'iyurir', 'mr abu', 'djdjdjd', 'jddjdkod', 'Yes', 'titit', '2025-04-24 08:59:00', '2025-04-24 12:59:00', 'alya', 'internship'),
 (9, 'KSL/2025/CSR/00003', 6, 'kyrol', '2025-04-24', 'No. 4, jalan kesjudfsmsms', 'Selangor', 'Beranang', '43700', 'test123', 'ms alice', 'test123', 'test123', 'Yes', 'trst112', '2025-04-24 10:20:00', '2025-04-25 09:20:00', 'aliya', 'internship'),
 (10, 'KSL/2025/CSR/00004', 4, 'kyrol', '2025-04-24', 'Kesuma, 43949, Malaysia', 'Selangor', 'Beranang', '34799', 'ffjkfk', 'mr ali', 'nrdknfdlfdn', 'dsldsls', 'Yes', 'dmdnd', '2025-04-25 00:24:00', '2025-04-25 14:21:00', 'alya', 'itnership'),
-(11, 'K6X/2025/CSR/00003', 3, 'kaysix', '2025-04-26', 'titi, Selangor', 'Kuala Lumpur', 'Melawati', '34500', 'titi', 'mrs al', 'djdjdjo', 'dndklddlfn', 'Yes', 'ddkjdlod', '2025-04-25 12:23:00', '2025-04-25 09:23:00', 'mrs alya', 'internship');
+(11, 'K6X/2025/CSR/00003', 3, 'kaysix', '2025-04-26', 'titi, Selangor', 'Kuala Lumpur', 'Melawati', '34500', 'titi', 'mrs al', 'djdjdjo', 'dndklddlfn', 'Yes', 'ddkjdlod', '2025-04-25 12:23:00', '2025-04-25 09:23:00', 'mrs alya', 'internship'),
+(12, 'KSL/2025/CSR/00005', 4, 'kyrol', '2025-04-24', 'Kesuma, 43949, Malaysia', 'Selangor', 'Beranang', '34799', 'jvndfkndflk', 'dslfdsnkf', 'dvldsnl', 'dsjvfsnlvk', 'Yes', 'ckn', '2025-04-19 15:36:00', '2025-04-25 15:36:00', 'alya', 'internship'),
+(13, 'KSL/2025/CSR/00006', 4, 'kyrol', '2025-04-24', 'Kesuma, 43949, Malaysia', 'Selangor', 'Beranang', '34799', 'cndfln', 'nldsdjl', 'vnlvnlf', 'cmlvdcvl', 'Yes', 'dsjdsvj', '2025-04-23 15:56:00', '2025-04-24 15:56:00', 'alya', 'internship');
 
 -- --------------------------------------------------------
 
@@ -123,7 +125,32 @@ INSERT INTO `requests` (`id`, `ticket_id`, `client_id`, `requester_name`, `reque
 (23, 'KSL/2025/CMR/00002', 3, 'jiji', 'njijj@fjfj', '38392900', 'ity hdhd', '', 'efjefejf', 'HIGH', 'dsndjdkf', '2025-04-23 16:52:11', 'kyrol'),
 (24, 'KSL/2025/CMR/00003', 6, 'riri', 'rir@gmail.com', '0129393943', 'IT Department', 'Network / Internet / Security', '', 'LOW', 'titi yuyu titi tuyu ', '2025-04-24 08:29:46', 'kyrol'),
 (25, 'K6X/2025/CMR/00004', 3, 'tityuru', 'tiyu@gmail.com', '01292393', 'HR DEPT', 'Network / Internet / Security', '', 'LOW', 'yuyu turiei', '2025-04-24 08:32:12', 'kaysix'),
-(26, 'KSL/2025/CMR/00004', 4, 'mimi', 'mimi@gmail', '0123948232', 'hr dept', 'Software / Application', '', 'HIGH', 'broken', '2025-04-24 08:33:42', 'kyrol');
+(26, 'KSL/2025/CMR/00004', 4, 'mimi', 'mimi@gmail', '0123948232', 'hr dept', 'Software / Application', '', 'HIGH', 'broken', '2025-04-24 08:33:42', 'kyrol'),
+(27, 'KSL/2025/CMR/00005', 4, 'hihi', 'hihi@gmail.com', '01292933', 'HR Department', 'Network / Internet / Security', '', 'LOW', 'hfhsjfkdkdsdfs', '2025-04-24 13:02:24', 'kyrol'),
+(28, 'KSL/2025/CMR/00006', 4, 'yuyu', 'yyu@gmail.com', '2039393', 'djldlnjo', 'Network / Internet / Security', '', 'LOW', 'svkndfsfnlvl', '2025-04-24 15:37:08', 'kyrol'),
+(29, 'KSL/2025/CMR/00007', 4, 'dfjdlfon', 'ali@gmsmf.com', 'nfkldflkn', 'it djeej', 'Network / Internet / Security', '', 'LOW', 'njdfknd', '2025-04-24 15:38:20', 'kyrol'),
+(30, 'KSL/2025/CMR/00008', 4, 'dkjodfsldf', 'hihi@gmail.com', '012292', 'it dept', 'Network / Internet / Security', '', 'LOW', 'jndlfdfl', '2025-04-24 16:21:00', 'kyrol');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `signature_uploads`
+--
+
+CREATE TABLE `signature_uploads` (
+  `id` int(11) NOT NULL,
+  `csr_id` int(11) NOT NULL,
+  `signature_type` varchar(50) NOT NULL,
+  `signature_file` varchar(255) NOT NULL,
+  `uploaded_at` timestamp NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `signature_uploads`
+--
+
+INSERT INTO `signature_uploads` (`id`, `csr_id`, `signature_type`, `signature_file`, `uploaded_at`) VALUES
+(1, 13, 'engineer', 'engineer_signature_13_1745481769.png', '2025-04-24 07:59:01');
 
 -- --------------------------------------------------------
 
@@ -174,6 +201,13 @@ ALTER TABLE `requests`
   ADD KEY `client_id` (`client_id`);
 
 --
+-- Indexes for table `signature_uploads`
+--
+ALTER TABLE `signature_uploads`
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `csr_id` (`csr_id`);
+
+--
 -- Indexes for table `users`
 --
 ALTER TABLE `users`
@@ -194,13 +228,19 @@ ALTER TABLE `clients`
 -- AUTO_INCREMENT for table `csr_requests`
 --
 ALTER TABLE `csr_requests`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
 
 --
 -- AUTO_INCREMENT for table `requests`
 --
 ALTER TABLE `requests`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=27;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=31;
+
+--
+-- AUTO_INCREMENT for table `signature_uploads`
+--
+ALTER TABLE `signature_uploads`
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT for table `users`
@@ -223,6 +263,12 @@ ALTER TABLE `csr_requests`
 --
 ALTER TABLE `requests`
   ADD CONSTRAINT `requests_ibfk_1` FOREIGN KEY (`client_id`) REFERENCES `clients` (`id`);
+
+--
+-- Constraints for table `signature_uploads`
+--
+ALTER TABLE `signature_uploads`
+  ADD CONSTRAINT `signature_uploads_ibfk_1` FOREIGN KEY (`csr_id`) REFERENCES `csr_requests` (`id`) ON DELETE CASCADE;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
