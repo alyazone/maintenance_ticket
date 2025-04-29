@@ -14,7 +14,7 @@ if (!isset($_SESSION['selected_company'])) {
 }
 
 // get clients for dropdown
-$clients_result = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name ASC");
+$clients_result = mysqli_query($conn, "SELECT * FROM clients WHERE is_deleted = 0 OR is_deleted IS NULL ORDER BY client_name ASC");
 
 // Get Malaysian states for dropdown
 $states = [
@@ -970,10 +970,6 @@ $kaysix_preview = "K6X/$year/CSR/00030";
                                     <input type="text" id="designation" name="designation" class="form-control" required>
                                 </div>
                             </div>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Signature</label>
-                            <p class="text-muted" style="color: var(--gray-500); font-size: 0.875rem;">Signature will be collected on the printed form.</p>
                         </div>
                     </div>
                     

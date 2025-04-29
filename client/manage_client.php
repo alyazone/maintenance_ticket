@@ -8,6 +8,13 @@ if (!isset($_SESSION['user'])) {
     exit();
 }
 
+// First, check if we need to add the is_deleted column to the clients table
+$check_column = mysqli_query($conn, "SHOW COLUMNS FROM clients LIKE 'is_deleted'");
+if (mysqli_num_rows($check_column) == 0) {
+    // Add the is_deleted column if it doesn't exist
+    mysqli_query($conn, "ALTER TABLE clients ADD COLUMN is_deleted TINYINT(1) DEFAULT 0");
+}
+
 $success_message = "";
 $error_message = "";
 
@@ -110,27 +117,15 @@ if (isset($_POST['confirm_delete'])) {
             
             $success_message = "Client and all associated requests deleted successfully";
         }
-        // Option 2: Delete client but keep requests (set client_id to NULL)
+        // Option 2: Mark client as deleted but keep requests with client_id intact
         else if ($delete_option == 'keep_requests') {
-            // Update maintenance requests to set client_id to NULL
-            $update_requests = mysqli_query($conn, "UPDATE requests SET client_id = NULL WHERE client_id = $client_id");
-            if (!$update_requests) {
-                throw new Exception("Error updating maintenance requests: " . mysqli_error($conn));
+            // Update client to mark as deleted instead of actually deleting
+            $update_client = mysqli_query($conn, "UPDATE clients SET is_deleted = 1 WHERE id = $client_id");
+            if (!$update_client) {
+                throw new Exception("Error updating client status: " . mysqli_error($conn));
             }
             
-            // Update CSR requests to set client_id to NULL
-            $update_csr = mysqli_query($conn, "UPDATE csr_requests SET client_id = NULL WHERE client_id = $client_id");
-            if (!$update_csr) {
-                throw new Exception("Error updating CSR requests: " . mysqli_error($conn));
-            }
-            
-            // Delete the client
-            $delete_client = mysqli_query($conn, "DELETE FROM clients WHERE id = $client_id");
-            if (!$delete_client) {
-                throw new Exception("Error deleting client: " . mysqli_error($conn));
-            }
-            
-            $success_message = "Client deleted successfully. Associated requests have been preserved.";
+            $success_message = "Client marked as deleted. Associated requests have been preserved with client information intact.";
         }
         
         // Commit transaction
@@ -176,8 +171,8 @@ if (isset($_GET['delete'])) {
     }
 }
 
-// Get all clients
-$clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name ASC");
+// Get all active clients (not marked as deleted)
+$clients_query = mysqli_query($conn, "SELECT * FROM clients WHERE is_deleted = 0 ORDER BY client_name ASC");
 ?>
 
 <!DOCTYPE html>
@@ -1104,16 +1099,16 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
                 <div class="nav-section">Management</div>
                 <ul class="nav-list">
                     <li class="nav-item">
-                        <a href="manage_client.php" class="nav-link active">
+                        <a href="../client/manage_client.php" class="nav-link active">
                             <i class="fas fa-users"></i>
                             <span>Manage Clients</span>
                         </a>
                     </li>
                     <?php if ($_SESSION['role'] == 'admin'): ?>
                     <li class="nav-item">
-                        <a href="../reports/index.php" class="nav-link">
-                            <i class="fas fa-chart-bar"></i>
-                            <span>Reports</span>
+                        <a href="../admin/manage_users.php" class="nav-link">
+                            <i class="fas fa-user-cog"></i>
+                            <span>Manage Users</span>
                         </a>
                     </li>
                     <?php endif; ?>
@@ -1426,7 +1421,7 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
                                         <i class="fas fa-shield-alt"></i> Delete client only
                                     </div>
                                     <div class="delete-option-description">
-                                        Delete the client information but keep all associated requests. The requests will no longer be associated with any client.
+                                        Mark the client as deleted but keep all associated requests with client information intact.
                                     </div>
                                 </div>
                             </label>
@@ -1500,29 +1495,56 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
             const modal = document.getElementById('deleteModal');
             if (modal) {
                 modal.classList.remove('active');
+                // Redirect without any parameters to clear the URL
                 window.location.href = 'manage_client.php';
             }
         }
         
         function confirmDelete() {
-            const form = document.getElementById('deleteForm');
-            if (form) {
-                // Add a hidden input field for confirm_delete
-                const hiddenInput = document.createElement('input');
-                hiddenInput.type = 'hidden';
-                hiddenInput.name = 'confirm_delete';
-                hiddenInput.value = '1';
-                form.appendChild(hiddenInput);
-                
-                // Log form data for debugging
-                console.log('Submitting form with option:', form.querySelector('input[name="delete_option"]:checked').value);
-                
-                // Submit the form
-                form.submit();
-            } else {
-                console.error("Delete form not found");
-            }
+    const form = document.getElementById('deleteForm');
+    if (form) {
+        // Get the form data
+        const clientId = form.querySelector('input[name="client_id"]').value;
+        const deleteOption = form.querySelector('input[name="delete_option"]:checked').value;
+        
+        // Close the modal immediately
+        const modal = document.getElementById('deleteModal');
+        if (modal) {
+            modal.classList.remove('active');
         }
+        
+        // Show loading indicator
+        const loadingMessage = document.createElement('div');
+        loadingMessage.className = 'alert alert-info';
+        loadingMessage.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing deletion...';
+        document.querySelector('.main-content').insertBefore(loadingMessage, document.querySelector('.card'));
+        
+        // Create an XMLHttpRequest object
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', 'manage_client.php', true);
+        xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+        
+        xhr.onload = function() {
+            if (xhr.status === 200) {
+                // Reload the page after successful deletion
+                window.location.href = 'manage_client.php';
+            } else {
+                console.error('Error during deletion');
+                window.location.href = 'manage_client.php';
+            }
+        };
+        
+        // Prepare the data to send
+        const data = 'client_id=' + encodeURIComponent(clientId) + 
+                    '&delete_option=' + encodeURIComponent(deleteOption) + 
+                    '&confirm_delete=1';
+        
+        // Send the request
+        xhr.send(data);
+    } else {
+        console.error("Delete form not found");
+    }
+}
     </script>
 </body>
 </html>

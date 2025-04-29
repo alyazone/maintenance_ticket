@@ -826,9 +826,9 @@ if ($request['category'] == 'IT Hardware' && !empty($request['other_details'])) 
                     </li>
                     <?php if ($_SESSION['role'] == 'admin'): ?>
                     <li class="nav-item">
-                        <a href="../reports/index.php" class="nav-link">
-                            <i class="fas fa-chart-bar"></i>
-                            <span>Reports</span>
+                        <a href="../admin/manage_users.php" class="nav-link">
+                            <i class="fas fa-user-cog"></i>
+                            <span>Manage Users</span>
                         </a>
                     </li>
                     <?php endif; ?>

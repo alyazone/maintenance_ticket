@@ -2,19 +2,19 @@
 include '../config/db.php';
 session_start();
 
-
+// if not logged in
 if (!isset($_SESSION['user'])) {
     header("Location: ../auth/login.php");
     exit();
 }
 
-
+// Set default company if not set
 if (!isset($_SESSION['selected_company'])) {
     $_SESSION['selected_company'] = 'kyrol'; // Default to Kyrol Security Labs
 }
 
 // get clients for dropdown
-$clients_result = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name ASC");
+$clients_result = mysqli_query($conn, "SELECT * FROM clients WHERE is_deleted = 0 OR is_deleted IS NULL ORDER BY client_name ASC");
 
 // process form submission
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
@@ -970,7 +970,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     </div>
     
     <script>
-        
+        // Mobile menu toggle
         const mobileToggle = document.getElementById('mobile-toggle');
         const sidebar = document.getElementById('sidebar');
         const overlay = document.getElementById('overlay');
@@ -985,7 +985,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             overlay.classList.remove('active');
         });
         
-        // category selection handling
+        // Category selection handling
         const catHardware = document.getElementById('cat_hardware');
         const catOther = document.getElementById('cat_other');
         const otherCategoryGroup = document.getElementById('other_category_group');
@@ -994,7 +994,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         const hardwareDetails = document.getElementById('hardware_details');
         const deviceName = document.getElementById('device_name');
         
-        // show/hide fields based on category selection
+        // Show/hide fields based on category selection
         document.querySelectorAll('input[name="category"]').forEach(function(radio) {
             radio.addEventListener('change', function() {
                 // Hide all conditional fields first
@@ -1002,7 +1002,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 hardwareDetailsGroup.style.display = 'none';
                 deviceNameGroup.style.display = 'none';
                 
-                // show relevant fields based on selection
+                // Show relevant fields based on selection
                 if (catOther.checked) {
                     otherCategoryGroup.style.display = 'block';
                     otherCategoryGroup.classList.add('fade-in');
@@ -1011,7 +1011,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     hardwareDetailsGroup.classList.add('fade-in');
                     hardwareDetailsGroup.classList.add('nested-field');
                     
-                    // clear hardware details field when category changes
+                    // Clear hardware details field when category changes
                     if (!hardwareDetails.dataset.userEdited) {
                         hardwareDetails.value = '';
                         deviceName.value = '';
@@ -1020,11 +1020,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             });
         });
         
-        // check if user has edited the hardware details field
+        // Track if user has edited the hardware details field
         hardwareDetails.addEventListener('input', function() {
             this.dataset.userEdited = 'true';
             
-            // check if hardware details is PC or Laptop
+            // Check if hardware details is PC or Laptop
             const value = this.value.trim().toLowerCase();
             if (value === 'pc' || value === 'laptop' || value === 'computer' || value === 'desktop') {
                 deviceNameGroup.style.display = 'block';
@@ -1036,7 +1036,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             }
         });
         
-        // update ticket preview based on company selection
+        // Update ticket preview based on company selection
         const companyKyrol = document.getElementById('company_kyrol');
         const companyKaysix = document.getElementById('company_kaysix');
         const ticketPreview = document.getElementById('ticket-preview');
@@ -1053,16 +1053,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         companyKyrol.addEventListener('change', updateTicketPreview);
         companyKaysix.addEventListener('change', updateTicketPreview);
         
-        
+        // Initialize on page load
         window.addEventListener('load', function() {
-            // check initial category selection
+            // Check initial category selection
             if (catOther.checked) {
                 otherCategoryGroup.style.display = 'block';
             } else if (catHardware.checked) {
                 hardwareDetailsGroup.style.display = 'block';
                 hardwareDetailsGroup.classList.add('nested-field');
                 
-                // check if hardware details is already filled and is PC or Laptop
+                // Check if hardware details is already filled and is PC or Laptop
                 const value = hardwareDetails.value.trim().toLowerCase();
                 if (value === 'pc' || value === 'laptop' || value === 'computer' || value === 'desktop') {
                     deviceNameGroup.style.display = 'block';
@@ -1070,7 +1070,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 }
             }
             
-            
+            // Responsive sidebar
             function adjustSidebar() {
                 if (window.innerWidth <= 768) {
                     sidebar.classList.remove('active');
@@ -1080,7 +1080,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             
             window.addEventListener('resize', adjustSidebar);
             
-            // initialize ticket preview
+            // Initialize ticket preview
             updateTicketPreview();
         });
     </script>

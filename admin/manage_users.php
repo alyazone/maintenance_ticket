@@ -1,0 +1,621 @@
+<?php
+session_start();
+if (!isset($_SESSION['user'])) {
+    header("Location: ../auth/login.php");
+    exit();
+}
+
+// Check if user is admin
+include '../config/db.php';
+$user_email = $_SESSION['user'];
+$user_query = mysqli_query($conn, "SELECT * FROM users WHERE email='$user_email'");
+$user = mysqli_fetch_assoc($user_query);
+
+if ($user['role'] != 'admin') {
+    header("Location: ../index.php");
+    exit();
+}
+
+// Get all users
+$users_query = mysqli_query($conn, "SELECT * FROM users ORDER BY id DESC");
+
+// Success message
+$success_message = '';
+if (isset($_SESSION['success_message'])) {
+    $success_message = $_SESSION['success_message'];
+    unset($_SESSION['success_message']);
+}
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Users - Maintenance Request System</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #1a56db;
+            --primary-hover: #1e429f;
+            --primary-light: #e1effe;
+            --secondary: #4b5563;
+            --light: #f9fafb;
+            --dark: #111827;
+            --gray-50: #f9fafb;
+            --gray-100: #f3f4f6;
+            --gray-200: #e5e7eb;
+            --gray-300: #d1d5db;
+            --gray-400: #9ca3af;
+            --gray-500: #6b7280;
+            --gray-600: #4b5563;
+            --gray-700: #374151;
+            --gray-800: #1f2937;
+            --gray-900: #111827;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--gray-100);
+            color: var(--gray-800);
+            line-height: 1.6;
+        }
+        
+        .dashboard {
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        .sidebar {
+            width: 260px;
+            background-color: white;
+            color: var(--gray-700);
+            padding: 1.5rem;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            border-right: 1px solid var(--gray-200);
+            z-index: 10;
+            transition: all 0.3s ease;
+        }
+        
+        .sidebar-header {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--gray-200);
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--gray-900);
+            margin-bottom: 1rem;
+        }
+        
+        .logo i {
+            color: var(--primary);
+            margin-right: 0.75rem;
+            font-size: 1.5rem;
+        }
+        
+        .nav-menu {
+            list-style: none;
+            margin-bottom: 2rem;
+        }
+        
+        .nav-section {
+            margin-bottom: 1rem;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--gray-500);
+            font-weight: 600;
+            padding-left: 0.5rem;
+        }
+        
+        .nav-item {
+            margin-bottom: 0.25rem;
+        }
+        
+        .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            color: var(--gray-700);
+            text-decoration: none;
+            border-radius: 0.375rem;
+            transition: all 0.2s;
+        }
+        
+        .nav-link:hover, .nav-link.active {
+            background-color: var(--primary-light);
+            color: var(--primary);
+        }
+        
+        .nav-link i {
+            margin-right: 0.75rem;
+            font-size: 1.1rem;
+            width: 1.25rem;
+            text-align: center;
+        }
+        
+        .main-content {
+            flex: 1;
+            margin-left: 260px;
+            padding: 2rem;
+            transition: all 0.3s ease;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--gray-200);
+        }
+        
+        .page-title h1 {
+            font-size: 1.75rem;
+            color: var(--gray-900);
+            font-weight: 600;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            background-color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+        
+        .user-avatar {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 50%;
+            background-color: var(--primary-light);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            margin-right: 0.75rem;
+        }
+        
+        .user-details {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .user-name {
+            font-weight: 600;
+            color: var(--gray-900);
+        }
+        
+        .user-role {
+            font-size: 0.875rem;
+            color: var(--gray-500);
+        }
+        
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            font-weight: 500;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+        
+        .btn-danger {
+            background-color: var(--danger);
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background-color: #dc2626;
+        }
+        
+        .btn i {
+            margin-right: 0.5rem;
+        }
+        
+        .table-container {
+            background-color: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .table th, .table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--gray-200);
+        }
+        
+        .table th {
+            background-color: var(--gray-50);
+            font-weight: 600;
+            color: var(--gray-700);
+            font-size: 0.875rem;
+        }
+        
+        .table tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .table tr:hover td {
+            background-color: var(--gray-50);
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        
+        .badge-admin {
+            background-color: rgba(59, 130, 246, 0.1);
+            color: var(--info);
+        }
+        
+        .badge-employee {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+        }
+        
+        .actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        .action-btn {
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            color: white;
+            text-decoration: none;
+            font-size: 0.875rem;
+        }
+        
+        .action-btn-edit {
+            background-color: var(--info);
+        }
+        
+        .action-btn-delete {
+            background-color: var(--danger);
+        }
+        
+        .alert {
+            padding: 1rem;
+            border-radius: 0.375rem;
+            margin-bottom: 1rem;
+        }
+        
+        .alert-success {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+        
+        .footer {
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--gray-200);
+            color: var(--gray-500);
+            font-size: 0.875rem;
+            text-align: center;
+        }
+        
+        .mobile-toggle {
+            display: none;
+            background: none;
+            border: none;
+            color: var(--gray-700);
+            font-size: 1.5rem;
+            cursor: pointer;
+            margin-right: 1rem;
+        }
+        
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 15;
+        }
+        
+        @media (max-width: 1024px) {
+            .sidebar {
+                width: 80px;
+                padding: 1rem 0.5rem;
+            }
+            
+            .sidebar-header {
+                justify-content: center;
+                padding-bottom: 0.5rem;
+            }
+            
+            .logo span, .nav-link span, .nav-section {
+                display: none;
+            }
+            
+            .logo i {
+                margin-right: 0;
+            }
+            
+            .nav-link {
+                justify-content: center;
+                padding: 0.75rem;
+            }
+            
+            .nav-link i {
+                margin-right: 0;
+            }
+            
+            .main-content {
+                margin-left: 80px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .mobile-toggle {
+                display: block;
+            }
+            
+            .sidebar {
+                transform: translateX(-100%);
+                width: 260px;
+                padding: 1.5rem;
+                z-index: 20;
+            }
+            
+            .sidebar.active {
+                transform: translateX(0);
+            }
+            
+            .logo span, .nav-link span, .nav-section {
+                display: block;
+            }
+            
+            .logo i {
+                margin-right: 0.75rem;
+            }
+            
+            .nav-link {
+                justify-content: flex-start;
+                padding: 0.75rem 1rem;
+            }
+            
+            .nav-link i {
+                margin-right: 0.75rem;
+            }
+            
+            .main-content {
+                margin-left: 0;
+            }
+            
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+            
+            .overlay.active {
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i class="fas fa-tools"></i>
+                    <span>KYROL Maintenance</span>
+                </div>
+            </div>
+            
+            <div class="nav-menu">
+                <div class="nav-section">Main</div>
+                <ul class="nav-list">
+                    <li class="nav-item">
+                        <a href="../index.php" class="nav-link">
+                            <i class="fas fa-home"></i>
+                            <span>Dashboard</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="../requests/request_options.php" class="nav-link">
+                            <i class="fas fa-plus-circle"></i>
+                            <span>New Request</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="../requests/view_request.php" class="nav-link">
+                            <i class="fas fa-clipboard-list"></i>
+                            <span>View Requests</span>
+                        </a>
+                    </li>
+                </ul>
+                
+                <div class="nav-section">Management</div>
+                <ul class="nav-list">
+                    <li class="nav-item">
+                        <a href="../client/manage_client.php" class="nav-link">
+                            <i class="fas fa-users"></i>
+                            <span>Manage Clients</span>
+                        </a>
+                    </li>
+                    <?php if ($_SESSION['role'] == 'admin'): ?>
+                    <li class="nav-item">
+                        <a href="../admin/manage_users.php" class="nav-link active">
+                            <i class="fas fa-user-cog"></i>
+                            <span>Manage Users</span>
+                        </a>
+                    </li>
+                    <?php endif; ?>
+                </ul>
+                
+                <div class="nav-section">Account</div>
+                <ul class="nav-list">
+                    <li class="nav-item">
+                        <a href="../auth/logout.php" class="nav-link">
+                            <i class="fas fa-sign-out-alt"></i>
+                            <span>Logout</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="overlay" id="overlay"></div>
+        
+        <div class="main-content">
+            <div class="header">
+                <div class="page-title">
+                    <button class="mobile-toggle" id="mobile-toggle">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <h1>Manage Users</h1>
+                </div>
+                <div class="user-info">
+                    <div class="user-avatar">
+                        <?php echo strtoupper(substr($_SESSION['name'], 0, 1)); ?>
+                    </div>
+                    <div class="user-details">
+                        <div class="user-name"><?php echo $_SESSION['name']; ?></div>
+                        <div class="user-role"><?php echo ucfirst($_SESSION['role']); ?></div>
+                    </div>
+                </div>
+            </div>
+            
+            <?php if (!empty($success_message)): ?>
+                <div class="alert alert-success">
+                    <?php echo $success_message; ?>
+                </div>
+            <?php endif; ?>
+            
+            <div class="header">
+                <div></div>
+                <a href="add_user.php" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> Add New User
+                </a>
+            </div>
+            
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (mysqli_num_rows($users_query) > 0): ?>
+                            <?php while ($user_row = mysqli_fetch_assoc($users_query)): ?>
+                                <tr>
+                                    <td><?php echo $user_row['id']; ?></td>
+                                    <td><?php echo $user_row['name']; ?></td>
+                                    <td><?php echo $user_row['email']; ?></td>
+                                    <td>
+                                        <?php if ($user_row['role'] == 'admin'): ?>
+                                            <span class="badge badge-admin">Admin</span>
+                                        <?php else: ?>
+                                            <span class="badge badge-employee">Employee</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="actions">
+                                        <a href="edit_user.php?id=<?php echo $user_row['id']; ?>" class="action-btn action-btn-edit">
+                                            <i class="fas fa-edit"></i> Edit
+                                        </a>
+                                        <?php if ($user_row['id'] != $user['id']): ?>
+                                            <a href="delete_user.php?id=<?php echo $user_row['id']; ?>" class="action-btn action-btn-delete" onclick="return confirm('Are you sure you want to delete this user?');">
+                                                <i class="fas fa-trash"></i> Delete
+                                            </a>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endwhile; ?>
+                        <?php else: ?>
+                            <tr>
+                                <td colspan="5" style="text-align: center;">No users found</td>
+                            </tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="footer">
+                <p>&copy; <?php echo date('Y'); ?> KYROL Maintenance Request System. All rights reserved.</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Mobile menu toggle
+        const mobileToggle = document.getElementById('mobile-toggle');
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('overlay');
+        
+        mobileToggle.addEventListener('click', function() {
+            sidebar.classList.toggle('active');
+            overlay.classList.toggle('active');
+        });
+        
+        overlay.addEventListener('click', function() {
+            sidebar.classList.remove('active');
+            overlay.classList.remove('active');
+        });
+        
+        // Responsive sidebar
+        function adjustSidebar() {
+            if (window.innerWidth <= 768) {
+                sidebar.classList.remove('active');
+                overlay.classList.remove('active');
+            }
+        }
+        
+        window.addEventListener('resize', adjustSidebar);
+    </script>
+</body>
+</html>

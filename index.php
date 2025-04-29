@@ -5,6 +5,19 @@ if (!isset($_SESSION['user'])) {
     exit();
 }
 
+/*Set default company if not set
+if (!isset($_SESSION['selected_company'])) {
+    $_SESSION['selected_company'] = 'kyrol'; // Default to Kyrol Security Labs
+}
+
+// Handle company selection change
+if (isset($_POST['change_company'])) {
+    $_SESSION['selected_company'] = $_POST['company'];
+    // Redirect to the same page to prevent form resubmission
+    header("Location: " . $_SERVER['PHP_SELF']);
+    exit();
+}*/
+
 // Include database connection to get statistics
 include 'config/db.php';
 
@@ -109,7 +122,7 @@ $recent_requests_query = mysqli_query($conn, "
         
         .sidebar-header {
             display: flex;
-            align-items: center;
+            flex-direction: column;
             margin-bottom: 2rem;
             padding-bottom: 1rem;
             border-bottom: 1px solid var(--gray-200);
@@ -121,12 +134,51 @@ $recent_requests_query = mysqli_query($conn, "
             font-size: 1.25rem;
             font-weight: 600;
             color: var(--gray-900);
+            margin-bottom: 1rem;
         }
         
         .logo i {
             color: var(--primary);
             margin-right: 0.75rem;
             font-size: 1.5rem;
+        }
+        
+        .company-selector {
+            margin-top: 0.5rem;
+        }
+        
+        .company-selector select {
+            width: 100%;
+            padding: 0.5rem;
+            border-radius: 0.375rem;
+            border: 1px solid var(--gray-300);
+            background-color: white;
+            font-size: 0.875rem;
+            color: var(--gray-800);
+            cursor: pointer;
+        }
+        
+        .company-selector select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px var(--primary-light);
+        }
+        
+        .company-selector button {
+            width: 100%;
+            margin-top: 0.5rem;
+            padding: 0.5rem;
+            border-radius: 0.375rem;
+            border: none;
+            background-color: var(--primary);
+            color: white;
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .company-selector button:hover {
+            background-color: var(--primary-hover);
         }
         
         .nav-menu {
@@ -500,6 +552,30 @@ $recent_requests_query = mysqli_query($conn, "
             margin-right: 1rem;
         }
         
+        .company-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-top: 0.5rem;
+        }
+        
+        .company-badge.kyrol {
+            background-color: rgba(59, 130, 246, 0.1);
+            color: var(--info);
+        }
+        
+        .company-badge.kaysix {
+            background-color: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+        }
+        
+        .company-badge i {
+            margin-right: 0.25rem;
+        }
+        
         @media (max-width: 1024px) {
             .sidebar {
                 width: 80px;
@@ -511,7 +587,7 @@ $recent_requests_query = mysqli_query($conn, "
                 padding-bottom: 0.5rem;
             }
             
-            .logo span, .nav-link span, .nav-section {
+            .logo span, .nav-link span, .nav-section, .company-selector {
                 display: none;
             }
             
@@ -549,7 +625,7 @@ $recent_requests_query = mysqli_query($conn, "
                 transform: translateX(0);
             }
             
-            .logo span, .nav-link span, .nav-section {
+            .logo span, .nav-link span, .nav-section, .company-selector {
                 display: block;
             }
             
@@ -605,7 +681,7 @@ $recent_requests_query = mysqli_query($conn, "
                 <div class="nav-section">Main</div>
                 <ul class="nav-list">
                     <li class="nav-item">
-                        <a href="index.php" class="nav-link active">
+                        <a href="index.php" class="nav-link">
                             <i class="fas fa-home"></i>
                             <span>Dashboard</span>
                         </a>
@@ -627,16 +703,16 @@ $recent_requests_query = mysqli_query($conn, "
                 <div class="nav-section">Management</div>
                 <ul class="nav-list">
                     <li class="nav-item">
-                        <a href="client/manage_client.php" class="nav-link">
+                        <a href="../client/manage_client.php" class="nav-link">
                             <i class="fas fa-users"></i>
                             <span>Manage Clients</span>
                         </a>
                     </li>
                     <?php if ($_SESSION['role'] == 'admin'): ?>
                     <li class="nav-item">
-                        <a href="reports/index.php" class="nav-link">
-                            <i class="fas fa-chart-bar"></i>
-                            <span>Reports</span>
+                        <a href="../admin/manage_users.php" class="nav-link">
+                            <i class="fas fa-user-cog"></i>
+                            <span>Manage Users</span>
                         </a>
                     </li>
                     <?php endif; ?>
@@ -857,6 +933,12 @@ $recent_requests_query = mysqli_query($conn, "
         overlay.addEventListener('click', function() {
             sidebar.classList.remove('active');
             overlay.classList.remove('active');
+        });
+        
+        // Company selector auto-submit
+        const companySelect = document.getElementById('company-select');
+        companySelect.addEventListener('change', function() {
+            this.form.submit();
         });
         
         // Responsive sidebar
