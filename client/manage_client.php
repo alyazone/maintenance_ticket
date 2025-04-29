@@ -27,12 +27,13 @@ if (isset($_POST['add_client'])) {
     $city = mysqli_real_escape_string($conn, $_POST['city']);
     $postcode = mysqli_real_escape_string($conn, $_POST['postcode']);
     $state = mysqli_real_escape_string($conn, $_POST['state']);
+    $pic_name = mysqli_real_escape_string($conn, $_POST['pic_name']); // Added PIC name
     
     if (empty($client_name)) {
         $error_message = "Client name cannot be empty";
     } else {
-        $query = "INSERT INTO clients (client_name, email, department, telephone, address, city, postcode, state) 
-                  VALUES ('$client_name', '$email', '$department', '$telephone', '$address', '$city', '$postcode', '$state')";
+        $query = "INSERT INTO clients (client_name, email, department, telephone, address, city, postcode, state, pic_name) 
+                  VALUES ('$client_name', '$email', '$department', '$telephone', '$address', '$city', '$postcode', '$state', '$pic_name')";
         
         if (mysqli_query($conn, $query)) {
             $success_message = "Client added successfully";
@@ -53,6 +54,7 @@ if (isset($_POST['update_client'])) {
     $city = mysqli_real_escape_string($conn, $_POST['city']);
     $postcode = mysqli_real_escape_string($conn, $_POST['postcode']);
     $state = mysqli_real_escape_string($conn, $_POST['state']);
+    $pic_name = mysqli_real_escape_string($conn, $_POST['pic_name']); // Added PIC name
     
     if (empty($updated_name)) {
         $error_message = "Client name cannot be empty";
@@ -65,7 +67,8 @@ if (isset($_POST['update_client'])) {
                       address='$address', 
                       city='$city', 
                       postcode='$postcode', 
-                      state='$state' 
+                      state='$state',
+                      pic_name='$pic_name' 
                   WHERE id=$client_id";
         
         if (mysqli_query($conn, $query)) {
@@ -1170,8 +1173,23 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
                             </div>
                             <div class="form-col">
                                 <div class="form-group">
+                                    <label for="pic_name" class="form-label">PIC Name</label>
+                                    <input type="text" id="pic_name" name="pic_name" class="form-control" placeholder="Enter person in charge name">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-col">
+                                <div class="form-group">
                                     <label for="email" class="form-label">Email</label>
                                     <input type="email" id="email" name="email" class="form-control" placeholder="Enter client email">
+                                </div>
+                            </div>
+                            <div class="form-col">
+                                <div class="form-group">
+                                    <label for="telephone" class="form-label">Telephone Number</label>
+                                    <input type="tel" id="telephone" name="telephone" class="form-control" placeholder="Enter telephone number">
                                 </div>
                             </div>
                         </div>
@@ -1181,12 +1199,6 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
                                 <div class="form-group">
                                     <label for="department" class="form-label">Department</label>
                                     <input type="text" id="department" name="department" class="form-control" placeholder="Enter department">
-                                </div>
-                            </div>
-                            <div class="form-col">
-                                <div class="form-group">
-                                    <label for="telephone" class="form-label">Telephone Number</label>
-                                    <input type="tel" id="telephone" name="telephone" class="form-control" placeholder="Enter telephone number">
                                 </div>
                             </div>
                         </div>
@@ -1244,6 +1256,7 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
                                 <thead>
                                     <tr>
                                         <th>Client Name</th>
+                                        <th>PIC Name</th>
                                         <th>Contact Information</th>
                                         <th>Address</th>
                                         <th>Actions</th>
@@ -1265,6 +1278,11 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
                                                             <div class="form-group">
                                                                 <label for="updated_name_<?php echo $client['id']; ?>" class="form-label">Client Name <span style="color: red;">*</span></label>
                                                                 <input type="text" id="updated_name_<?php echo $client['id']; ?>" name="updated_name" value="<?php echo $client['client_name']; ?>" required>
+                                                            </div>
+                                                            
+                                                            <div class="form-group">
+                                                                <label for="pic_name_<?php echo $client['id']; ?>" class="form-label">PIC Name</label>
+                                                                <input type="text" id="pic_name_<?php echo $client['id']; ?>" name="pic_name" value="<?php echo isset($client['pic_name']) ? $client['pic_name'] : ''; ?>">
                                                             </div>
                                                             
                                                             <div class="form-group">
@@ -1315,6 +1333,9 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name
                                                         </form>
                                                     </div>
                                                 </div>
+                                            </td>
+                                            <td>
+                                                <?php echo isset($client['pic_name']) ? $client['pic_name'] : '-'; ?>
                                             </td>
                                             <td>
                                                 <?php if (isset($client['email']) && !empty($client['email'])): ?>

@@ -1,28 +1,62 @@
 <?php
 session_start();
 
-
+// If not logged in
 if (!isset($_SESSION['user'])) {
     header("Location: ../auth/login.php");
     exit();
 }
 
-
+// Include database connection
 include '../config/db.php';
 
-// get email
+// Get user email
 $user_email = $_SESSION['user'];
 $user_query = mysqli_query($conn, "SELECT role FROM users WHERE email='$user_email'");
 $user = mysqli_fetch_assoc($user_query);
 $user_role = $user['role'];
 
-// get clients for filter
+// Process delete request
+$success_message = "";
+$error_message = "";
+
+if (isset($_POST['delete_request'])) {
+    $request_id = mysqli_real_escape_string($conn, $_POST['request_id']);
+    $request_type = mysqli_real_escape_string($conn, $_POST['request_type']);
+    
+    // Start transaction
+    mysqli_begin_transaction($conn);
+    
+    try {
+        if ($request_type == 'maintenance') {
+            // Delete maintenance request
+            $delete_query = "DELETE FROM requests WHERE id = $request_id";
+        } else {
+            // Delete CSR request
+            $delete_query = "DELETE FROM csr_requests WHERE id = $request_id";
+        }
+        
+        if (mysqli_query($conn, $delete_query)) {
+            // Commit transaction
+            mysqli_commit($conn);
+            $success_message = "Request deleted successfully";
+        } else {
+            throw new Exception("Error deleting request: " . mysqli_error($conn));
+        }
+    } catch (Exception $e) {
+        // Rollback transaction on error
+        mysqli_rollback($conn);
+        $error_message = $e->getMessage();
+    }
+}
+
+// Fetch clients for filter
 $clients_query = mysqli_query($conn, "SELECT id, client_name FROM clients ORDER BY client_name ASC");
 
-// get categories for filter
+// Fetch categories for filter
 $categories_query = mysqli_query($conn, "SELECT DISTINCT category FROM requests ORDER BY category ASC");
 
-// filters
+// Initialize filters
 $where_conditions = [];
 $client_filter = isset($_GET['client_id']) ? $_GET['client_id'] : '';
 $category_filter = isset($_GET['category']) ? $_GET['category'] : '';
@@ -30,22 +64,22 @@ $priority_filter = isset($_GET['priority']) ? $_GET['priority'] : '';
 $request_type = isset($_GET['request_type']) ? $_GET['request_type'] : '';
 $company_filter = isset($_GET['company']) ? $_GET['company'] : ''; // Add this line
 
-//  where clause based on filters
+// Build where clause based on filters
 if (!empty($client_filter)) {
     $where_conditions[] = "client_id = " . mysqli_real_escape_string($conn, $client_filter);
 }
 
 if (!empty($company_filter)) {
-    if ($company_filter == 'kyrol') {
-        $where_conditions[] = "company = 'kyrol'";
-    } else if ($company_filter == 'kaysix') {
-        $where_conditions[] = "company = 'kaysix'";
+    if ($company_filter == 'KYROL') {
+        $where_conditions[] = "company = 'KYROL Security Labs (KSL)'";
+    } else if ($company_filter == 'Kaysix') {
+        $where_conditions[] = "company = 'Kaysix Sdn Bhd'";
     }
 }
 
-// get all requests with filters
+// Get all requests with filters
 if ($request_type == 'maintenance') {
-    //  maintenance requests
+    // Only maintenance requests
     if (!empty($category_filter)) {
         $where_conditions[] = "r.category = '" . mysqli_real_escape_string($conn, $category_filter) . "'";
     }
@@ -53,33 +87,33 @@ if ($request_type == 'maintenance') {
         $where_conditions[] = "r.priority = '" . mysqli_real_escape_string($conn, $priority_filter) . "'";
     }
     
-    // combine where conditions
+    // Combine where conditions
     $where_clause = '';
     if (!empty($where_conditions)) {
         $where_clause = " WHERE " . implode(" AND ", $where_conditions);
     }
     
-    $query = "SELECT r.*, c.client_name, 'maintenance' as request_type, r.company 
-              FROM requests r 
-              JOIN clients c ON r.client_id = c.id 
-              $where_clause
-              ORDER BY r.request_date DESC";
+    $query = "SELECT r.*, IFNULL(c.client_name, 'Client has been deleted') as client_name, 'maintenance' as request_type, r.company 
+          FROM requests r 
+          LEFT JOIN clients c ON r.client_id = c.id 
+          $where_clause
+          ORDER BY r.request_date DESC";
 } elseif ($request_type == 'csr') {
-    // CSR requests
-    // combine where conditions
+    // Only CSR requests
+    // Combine where conditions
     $where_clause = '';
     if (!empty($where_conditions)) {
         $where_clause = " WHERE " . implode(" AND ", $where_conditions);
     }
     
-    $query = "SELECT cs.*, c.client_name, 'csr' as request_type, cs.company 
-              FROM csr_requests cs 
-              JOIN clients c ON cs.client_id = c.id 
-              $where_clause
-              ORDER BY cs.date DESC";
+    $query = "SELECT cs.*, IFNULL(c.client_name, 'Client has been deleted') as client_name, 'csr' as request_type, cs.company 
+          FROM csr_requests cs 
+          LEFT JOIN clients c ON cs.client_id = c.id 
+          $where_clause
+          ORDER BY cs.date DESC";
 } else {
-    // both types of requests
-    // combine where conditions for maintenance requests
+    // Both types of requests
+    // Combine where conditions for maintenance requests
     $maintenance_where_clause = '';
     $maintenance_conditions = $where_conditions;
     
@@ -94,24 +128,24 @@ if ($request_type == 'maintenance') {
         $maintenance_where_clause = " WHERE " . implode(" AND ", $maintenance_conditions);
     }
     
-    // combine where conditions for CSR requests
+    // Combine where conditions for CSR requests
     $csr_where_clause = '';
     if (!empty($where_conditions)) {
         $csr_where_clause = " WHERE " . implode(" AND ", $where_conditions);
     }
     
-    $query = "(SELECT r.id, r.ticket_id as request_id, c.client_name, r.requester_name as name, 
-                r.category, r.priority, r.request_date as date, 'maintenance' as request_type, r.company 
-               FROM requests r 
-               JOIN clients c ON r.client_id = c.id 
-               $maintenance_where_clause)
-              UNION ALL
-              (SELECT cs.id, cs.csr_no as request_id, c.client_name, cs.name, 
-                'CSR' as category, '' as priority, cs.date, 'csr' as request_type, cs.company 
-               FROM csr_requests cs 
-               JOIN clients c ON cs.client_id = c.id 
-               $csr_where_clause)
-              ORDER BY date DESC";
+    $query = "(SELECT r.id, r.ticket_id as request_id, IFNULL(c.client_name, 'Client has been deleted') as client_name, r.requester_name as name, 
+            r.category, r.priority, r.request_date as date, 'maintenance' as request_type, r.company 
+           FROM requests r 
+           LEFT JOIN clients c ON r.client_id = c.id 
+           $maintenance_where_clause)
+          UNION ALL
+          (SELECT cs.id, cs.csr_no as request_id, IFNULL(c.client_name, 'Client has been deleted') as client_name, cs.name, 
+            'CSR' as category, '' as priority, cs.date, 'csr' as request_type, cs.company 
+           FROM csr_requests cs 
+           LEFT JOIN clients c ON cs.client_id = c.id 
+           $csr_where_clause)
+          ORDER BY date DESC";
 }
 
 $requests_result = mysqli_query($conn, $query);
@@ -519,6 +553,28 @@ $requests_result = mysqli_query($conn, $query);
             border-color: var(--gray-400);
         }
         
+        .btn-danger {
+            color: white;
+            background-color: var(--danger);
+            border-color: var(--danger);
+        }
+        
+        .btn-danger:hover {
+            background-color: var(--danger-hover);
+            border-color: var(--danger-hover);
+        }
+        
+        .btn-warning {
+            color: white;
+            background-color: var(--warning);
+            border-color: var(--warning);
+        }
+        
+        .btn-warning:hover {
+            background-color: var(--warning-hover);
+            border-color: var(--warning-hover);
+        }
+        
         .btn-sm {
             padding: 0.25rem 0.5rem;
             font-size: 0.75rem;
@@ -615,6 +671,120 @@ $requests_result = mysqli_query($conn, $query);
             font-size: 1.5rem;
             cursor: pointer;
             margin-right: 1rem;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+        
+        /* Modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 100;
+            overflow: auto;
+            padding: 50px 0;
+        }
+
+        .modal.active {
+            display: block;
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 0 auto;
+            max-width: 500px;
+            border-radius: 0.5rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .modal-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--gray-200);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: var(--gray-50);
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--gray-900);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .modal-title i {
+            color: var(--danger);
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.25rem;
+            color: var(--gray-500);
+            cursor: pointer;
+            width: 2rem;
+            height: 2rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .modal-close:hover {
+            background-color: var(--gray-200);
+            color: var(--gray-700);
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        .modal-message {
+            margin-bottom: 1.5rem;
+            font-size: 1rem;
+            color: var(--gray-700);
+            line-height: 1.6;
+        }
+
+        .modal-footer {
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid var(--gray-200);
+            display: flex;
+            justify-content: flex-end;
+            gap: 1rem;
+            background-color: var(--gray-50);
+        }
+        
+        .alert {
+            padding: 1rem 1.5rem;
+            margin-bottom: 1.5rem;
+            border-radius: 0.375rem;
+            border-left: 4px solid transparent;
+        }
+        
+        .alert-success {
+            background-color: rgba(16, 185, 129, 0.1);
+            border-color: var(--success);
+            color: #065f46;
+        }
+        
+        .alert-danger {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-color: var(--danger);
+            color: #b91c1c;
         }
         
         @media (max-width: 1024px) {
@@ -720,6 +890,10 @@ $requests_result = mysqli_query($conn, $query);
             .overlay.active {
                 display: block;
             }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
         }
     </style>
 </head>
@@ -804,6 +978,18 @@ $requests_result = mysqli_query($conn, $query);
                 </div>
             </div>
             
+            <?php if (!empty($success_message)): ?>
+                <div class="alert alert-success">
+                    <i class="fas fa-check-circle"></i> <?php echo $success_message; ?>
+                </div>
+            <?php endif; ?>
+            
+            <?php if (!empty($error_message)): ?>
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle"></i> <?php echo $error_message; ?>
+                </div>
+            <?php endif; ?>
+            
             <form method="GET" action="" class="filters-container">
                 <div class="filters-header">
                     <div class="filters-title">
@@ -840,8 +1026,8 @@ $requests_result = mysqli_query($conn, $query);
                         <label for="company" class="filter-label">Company</label>
                         <select name="company" id="company" class="filter-select">
                             <option value="">All Companies</option>
-                            <option value="kyrol" <?php echo ($company_filter == 'kyrol') ? 'selected' : ''; ?>>KYROL Security Labs (KSL)</option>
-                            <option value="kaysix" <?php echo ($company_filter == 'kaysix') ? 'selected' : ''; ?>>Kaysix Sdn Bhd</option>
+                            <option value="KYROL" <?php echo ($company_filter == 'KYROL') ? 'selected' : ''; ?>>KYROL Security Labs (KSL)</option>
+                            <option value="Kaysix" <?php echo ($company_filter == 'Kaysix') ? 'selected' : ''; ?>>Kaysix Sdn Bhd</option>
                         </select>
                     </div>
                     
@@ -929,7 +1115,13 @@ $requests_result = mysqli_query($conn, $query);
                                                     <span class="badge badge-success">CSR</span>
                                                 <?php endif; ?>
                                             </td>
-                                            <td><?php echo $request['client_name']; ?></td>
+                                            <td>
+                                                <?php if ($request['client_name'] === 'Client has been deleted'): ?>
+                                                    <span style="color: #ef4444; font-style: italic;"><?php echo $request['client_name']; ?></span>
+                                                <?php else: ?>
+                                                    <?php echo $request['client_name']; ?>
+                                                <?php endif; ?>
+                                            </td>
                                             <td><?php echo $request['company']; ?></td>
                                             <td>
                                                 <?php 
@@ -971,15 +1163,27 @@ $requests_result = mysqli_query($conn, $query);
                                                 ?>
                                             </td>
                                             <td>
-                                                <?php if ($request['request_type'] == 'maintenance'): ?>
-                                                    <a href="view_request_details.php?id=<?php echo $request['id']; ?>" class="btn btn-primary btn-sm">
-                                                        <i class="fas fa-eye"></i> View
-                                                    </a>
-                                                <?php else: ?>
-                                                    <a href="view_csr_details.php?id=<?php echo $request['id']; ?>" class="btn btn-success btn-sm">
-                                                        <i class="fas fa-eye"></i> View
-                                                    </a>
-                                                <?php endif; ?>
+                                                <div class="action-buttons">
+                                                    <?php if ($request['request_type'] == 'maintenance'): ?>
+                                                        <a href="view_request_details.php?id=<?php echo $request['id']; ?>" class="btn btn-primary btn-sm">
+                                                            <i class="fas fa-eye"></i> View
+                                                        </a>
+                                                        <a href="edit_request.php?id=<?php echo $request['id']; ?>" class="btn btn-warning btn-sm">
+                                                            <i class="fas fa-edit"></i> Edit
+                                                        </a>
+                                                    <?php else: ?>
+                                                        <a href="view_csr_details.php?id=<?php echo $request['id']; ?>" class="btn btn-primary btn-sm">
+                                                            <i class="fas fa-eye"></i> View
+                                                        </a>
+                                                        <a href="edit_csr.php?id=<?php echo $request['id']; ?>" class="btn btn-warning btn-sm">
+                                                            <i class="fas fa-edit"></i> Edit
+                                                        </a>
+                                                    <?php endif; ?>
+                                                    <button type="button" class="btn btn-danger btn-sm" 
+                                                            onclick="confirmDelete(<?php echo $request['id']; ?>, '<?php echo $request['request_type']; ?>')">
+                                                        <i class="fas fa-trash"></i> Delete
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     <?php endwhile; ?>
@@ -1008,6 +1212,32 @@ $requests_result = mysqli_query($conn, $query);
             <a href="../index.php" class="back-link">
                 <i class="fas fa-arrow-left"></i> Back to Dashboard
             </a>
+        </div>
+    </div>
+    
+    <!-- Delete Confirmation Modal -->
+    <div class="modal" id="deleteModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">
+                    <i class="fas fa-exclamation-triangle"></i> Confirm Delete
+                </h3>
+                <button type="button" class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-message">
+                    Are you sure you want to delete this request? This action cannot be undone.
+                </div>
+                <form method="POST" action="" id="deleteForm">
+                    <input type="hidden" name="request_id" id="request_id_to_delete">
+                    <input type="hidden" name="request_type" id="request_type_to_delete">
+                    <input type="hidden" name="delete_request" value="1">
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button type="button" class="btn btn-danger" onclick="submitDelete()">Delete</button>
+            </div>
         </div>
     </div>
     
@@ -1052,6 +1282,21 @@ $requests_result = mysqli_query($conn, $query);
         }
         
         window.addEventListener('resize', adjustSidebar);
+        
+        // Delete confirmation modal
+        function confirmDelete(id, type) {
+            document.getElementById('request_id_to_delete').value = id;
+            document.getElementById('request_type_to_delete').value = type;
+            document.getElementById('deleteModal').classList.add('active');
+        }
+        
+        function closeModal() {
+            document.getElementById('deleteModal').classList.remove('active');
+        }
+        
+        function submitDelete() {
+            document.getElementById('deleteForm').submit();
+        }
     </script>
 </body>
 </html>

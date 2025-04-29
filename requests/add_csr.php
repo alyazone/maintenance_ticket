@@ -2,13 +2,13 @@
 include '../config/db.php';
 session_start();
 
-
+// if not logged in
 if (!isset($_SESSION['user'])) {
     header("Location: ../auth/login.php");
     exit();
 }
 
-// set default company if not set
+// Set default company if not set
 if (!isset($_SESSION['selected_company'])) {
     $_SESSION['selected_company'] = 'kyrol'; // Default to Kyrol Security Labs
 }
@@ -16,7 +16,7 @@ if (!isset($_SESSION['selected_company'])) {
 // get clients for dropdown
 $clients_result = mysqli_query($conn, "SELECT * FROM clients ORDER BY client_name ASC");
 
-// get negeri for dropdown
+// Get Malaysian states for dropdown
 $states = [
     'Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan', 
     'Pahang', 'Penang', 'Perak', 'Perlis', 'Sabah', 'Sarawak', 'Selangor', 'Terengganu'
@@ -43,16 +43,49 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $name = mysqli_real_escape_string($conn, $_POST['name']);
     $designation = mysqli_real_escape_string($conn, $_POST['designation']);
     
-    // generate CSR No. based on company selection
+    // Generate CSR No. based on company selection with different starting numbers
     $year = date('Y');
-    // get the count for the specific company
-    $count_query = mysqli_query($conn, "SELECT COUNT(*) as count FROM csr_requests WHERE company = '$company'");
-    $count_result = mysqli_fetch_assoc($count_query);
-    $count = $count_result['count'] + 1;
-
-    // set company prefix based on selection
-    $company_prefix = ($company == 'kaysix') ? 'K6X' : 'KSL';
-    $csr_no = "$company_prefix/$year/CSR/" . str_pad($count, 5, '0', STR_PAD_LEFT);
+    
+    // Set company prefix and starting number based on selection
+    if ($company == 'kaysix') {
+        $company_prefix = 'K6X';
+        $starting_number = 30; // Starting number for Kaysix
+    } else {
+        $company_prefix = 'KSL';
+        $starting_number = 89; // Starting number for Kyrol
+    }
+    
+    // Instead of using a complex SQL query, let's use a simpler approach
+    // First, get all CSR numbers for this company and year
+    $csr_query = mysqli_query($conn, "SELECT csr_no FROM csr_requests 
+                                     WHERE company = '$company' 
+                                     AND csr_no LIKE '$company_prefix/$year/CSR/%'");
+    
+    // Initialize max number to starting number
+    $max_number = $starting_number - 1;
+    
+    // Loop through all CSR numbers and find the maximum
+    while ($csr_row = mysqli_fetch_assoc($csr_query)) {
+        $csr_parts = explode('/', $csr_row['csr_no']);
+        if (count($csr_parts) == 4) {
+            $current_number = intval($csr_parts[3]);
+            if ($current_number > $max_number) {
+                $max_number = $current_number;
+            }
+        }
+    }
+    
+    // Use the next number after the maximum found
+    $csr_number = $max_number + 1;
+    
+    // If no CSRs exist yet or max is less than starting number, use starting number
+    if ($csr_number < $starting_number) {
+        $csr_number = $starting_number;
+    }
+    
+    // Format the CSR number with leading zeros to ensure it's 5 digits
+    $formatted_number = str_pad($csr_number, 5, '0', STR_PAD_LEFT);
+    $csr_no = "$company_prefix/$year/CSR/$formatted_number";
     
     // insert CSR request
     $query = "INSERT INTO csr_requests (
@@ -78,6 +111,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $error = "Error: " . mysqli_error($conn);
     }
 }
+
+// Get preview CSR numbers for display
+$year = date('Y');
+$kyrol_preview = "KSL/$year/CSR/00089";
+$kaysix_preview = "K6X/$year/CSR/00030";
 ?>
 
 <!DOCTYPE html>
@@ -791,7 +829,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                                     <label for="company_kyrol">
                                         <i class="fas fa-shield-alt"></i>
                                         KYROL Security Labs
-                                        <div class="csr-preview">KSL/<?php echo date('Y'); ?>/CSR/00000</div>
+                                        <div class="csr-preview"><?php echo $kyrol_preview; ?></div>
                                     </label>
                                 </div>
                                 <div class="company-item">
@@ -799,7 +837,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                                     <label for="company_kaysix">
                                         <i class="fas fa-building"></i>
                                         Kaysix Sdn Bhd
-                                        <div class="csr-preview">K6X/<?php echo date('Y'); ?>/CSR/00000</div>
+                                        <div class="csr-preview"><?php echo $kaysix_preview; ?></div>
                                     </label>
                                 </div>
                             </div>
@@ -888,7 +926,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             <textarea id="engineer_remarks" name="engineer_remarks" class="form-textarea" required></textarea>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Status after Service <span class="required">*</span> <span style="color: var(--danger); font-size: 0.875rem;">[Leave unchecked if not completed.]</span></label>
+                            <label class="form-label">Status after Service <span class="required">*</span> <span style="color: var(--danger); font-size: 0.875rem;">[Leave it untick for not complete]</span></label>
                             <div class="checkbox-group">
                                 <input type="checkbox" id="completed" name="completed" value="Yes">
                                 <label for="completed">Completed</label>
@@ -934,8 +972,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             </div>
                         </div>
                         <div class="form-group">
-                            <!--label class="form-label">Signature</label-->
-                            <!--p class="text-muted" style="color: var(--gray-500); font-size: 0.875rem;">Signature will be collected on the printed form.</p-->
+                            <label class="form-label">Signature</label>
+                            <p class="text-muted" style="color: var(--gray-500); font-size: 0.875rem;">Signature will be collected on the printed form.</p>
                         </div>
                     </div>
                     
@@ -953,7 +991,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     </div>
     
     <script>
-        // mobile menu toggle
+        // Mobile menu toggle
         const mobileToggle = document.getElementById('mobile-toggle');
         const sidebar = document.getElementById('sidebar');
         const overlay = document.getElementById('overlay');
@@ -968,7 +1006,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             overlay.classList.remove('active');
         });
         
-        // update csr preview based on company selection
+        // Update CSR preview based on company selection
         const companyKyrol = document.getElementById('company_kyrol');
         const companyKaysix = document.getElementById('company_kaysix');
         const csrPreview = document.getElementById('csr-preview');
@@ -976,16 +1014,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         
         function updateCSRPreview() {
             if (companyKaysix.checked) {
-                csrPreview.textContent = `K6X/${year}/CSR/00000`;
+                csrPreview.textContent = `K6X/${year}/CSR/00030`;
             } else {
-                csrPreview.textContent = `KSL/${year}/CSR/00000`;
+                csrPreview.textContent = `KSL/${year}/CSR/00089`;
             }
         }
         
         companyKyrol.addEventListener('change', updateCSRPreview);
         companyKaysix.addEventListener('change', updateCSRPreview);
         
-        // auto-fill client information
+        // Auto-fill client information
         const clientSelect = document.getElementById('client_id');
         const addressInput = document.getElementById('address');
         const cityInput = document.getElementById('city');
@@ -996,18 +1034,18 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             const selectedOption = this.options[this.selectedIndex];
             
             if (selectedOption.value) {
-                // get client data 
+                // Get client data from data attributes
                 const address = selectedOption.getAttribute('data-address');
                 const city = selectedOption.getAttribute('data-city');
                 const postcode = selectedOption.getAttribute('data-postcode');
                 const state = selectedOption.getAttribute('data-state');
                 
-                // fill in the form fields
+                // Fill in the form fields
                 addressInput.value = address || '';
                 cityInput.value = city || '';
                 postcodeInput.value = postcode || '';
                 
-                // set the state dropdown
+                // Set the state dropdown
                 if (state) {
                     for (let i = 0; i < stateSelect.options.length; i++) {
                         if (stateSelect.options[i].value === state) {
@@ -1019,7 +1057,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     stateSelect.selectedIndex = 0;
                 }
             } else {
-                // clear the form fields if no client is selected
+                // Clear the form fields if no client is selected
                 addressInput.value = '';
                 cityInput.value = '';
                 postcodeInput.value = '';
@@ -1027,12 +1065,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             }
         });
         
-        
+        // Initialize on page load
         window.addEventListener('load', function() {
-            // initialize csr preview
+            // Initialize CSR preview
             updateCSRPreview();
             
-            
+            // Responsive sidebar
             function adjustSidebar() {
                 if (window.innerWidth <= 768) {
                     sidebar.classList.remove('active');
