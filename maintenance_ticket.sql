@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Apr 29, 2025 at 05:14 AM
+-- Generation Time: Apr 29, 2025 at 10:35 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -37,18 +37,21 @@ CREATE TABLE `clients` (
   `address` text DEFAULT NULL,
   `city` varchar(100) DEFAULT NULL,
   `postcode` varchar(20) DEFAULT NULL,
-  `state` varchar(100) DEFAULT NULL
+  `state` varchar(100) DEFAULT NULL,
+  `is_deleted` tinyint(1) DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `clients`
 --
 
-INSERT INTO `clients` (`id`, `client_name`, `pic_name`, `email`, `department`, `telephone`, `address`, `city`, `postcode`, `state`) VALUES
-(4, 'majlis bandar raya', 'ali', 'majlis@gmail.com', 'HR Department', '012939493', 'Kesuma, 43949, Malaysia', 'Beranang', '34799', 'Selangor'),
-(11, 'Sacha Fletcher', 'Charde White', 'mujixuz@mailinator.com', 'Sint commodi velit', '+1 (213) 222-4704', '25 New Avenue', 'Enim totam officiis ', 'Eius ipsa officiis ', 'Perak'),
-(12, 'Jaquelyn Garza', 'Salvador Church', 'dytolinugo@mailinator.com', 'Voluptas eius placea', '+1 (742) 372-5934', '252 South New Freeway', 'Ipsum dolorum at ea ', 'Et dolore dolor et e', 'Selangor'),
-(14, 'Tarik Humphrey', 'Zelenia Buck', 'loridemete@mailinator.com', 'Aut qui omnis nulla ', '+1 (692) 956-7772', 'Quibusdam fuga Do s', 'Ut non natus odit do', 'Omnis eum distinctio', 'Kelantan');
+INSERT INTO `clients` (`id`, `client_name`, `pic_name`, `email`, `department`, `telephone`, `address`, `city`, `postcode`, `state`, `is_deleted`) VALUES
+(4, 'majlis bandar raya', 'ali', 'majlis@gmail.com', 'HR Department', '012939493', 'Kesuma, 43949, Malaysia', 'Beranang', '34799', 'Selangor', 0),
+(12, 'Jaquelyn Garza', 'Salvador Church', 'dytolinugo@mailinator.com', 'Voluptas eius placea', '+1 (742) 372-5934', '252 South New Freeway', 'Ipsum dolorum at ea ', 'Et dolore dolor et e', 'Selangor', 1),
+(14, 'Tarik Humphrey', 'Zelenia Buck', 'loridemete@mailinator.com', 'Aut qui omnis nulla ', '+1 (692) 956-7772', 'Quibusdam fuga Do s', 'Ut non natus odit do', 'Omnis eum distinctio', 'Kelantan', 1),
+(16, 'Germane Robertson', 'Conan Craig', 'nabenycuze@mailinator.com', 'Aut architecto autem', '+1 (151) 463-2461', 'Ipsa aliquam laboru', 'Voluptate laborum N', 'Vitae similique mini', 'Johor', 1),
+(17, 'Emmanuel Rasmussen', 'Joel Murray', 'tizibosyhi@mailinator.com', 'Voluptatum nostrud e', '+1 (417) 541-2285', 'Et labore itaque qui', 'Sunt aut aliquid lab', 'Sunt maiores ex dol', 'Perak', 0),
+(18, 'Elijah Ellis', 'Colleen Perez', 'xixutyqo@mailinator.com', 'Pariatur Dolor Nam ', '+1 (541) 534-5928', 'Facilis mollitia sin', 'Doloribus labore est', 'Pariatur Rerum elit', 'Negeri Sembilan', 1);
 
 -- --------------------------------------------------------
 
@@ -75,31 +78,24 @@ CREATE TABLE `csr_requests` (
   `start_service` datetime DEFAULT NULL,
   `end_service` datetime DEFAULT NULL,
   `name` varchar(100) DEFAULT NULL,
-  `designation` varchar(100) DEFAULT NULL
+  `designation` varchar(100) DEFAULT NULL,
+  `customer_feedback` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Dumping data for table `csr_requests`
 --
 
-INSERT INTO `csr_requests` (`id`, `csr_no`, `client_id`, `company`, `date`, `address`, `state`, `city`, `postcode`, `status_of_call`, `instruction_from`, `service_rendered`, `engineer_remarks`, `completed`, `service_completed`, `start_service`, `end_service`, `name`, `designation`) VALUES
-(5, 'KSL/2025/CSR/00001', 4, 'kyrol', '2025-04-24', 'Kesuma, 43949, Malaysia', 'Selangor', 'Beranang', '34799', 'viviv', 'mrs riri', 'fjjdjdskdsk', 'ckdkdkfdf', 'Yes', 'dkndkdn', '2025-04-25 08:54:00', '2025-04-26 09:54:00', 'alya', 'internship'),
-(7, 'KSL/2025/CSR/00002', 4, 'kyrol', '2025-04-25', 'Kesuma, 43949, Malaysia', 'Selangor', 'Beranang', '34799', 'toriir', 'mrs didi', 'fdffdjfdnif', 'fndlfnfdp', 'Yes', 'fjedjfedfde', '2025-04-25 11:57:00', '2025-04-26 11:57:00', 'amin', 'internship'),
-(10, 'KSL/2025/CSR/00004', 4, 'kyrol', '2025-04-24', 'Kesuma, 43949, Malaysia', 'Selangor', 'Beranang', '34799', 'ffjkfk', 'mr ali', 'nrdknfdlfdn', 'dsldsls', 'Yes', 'dmdnd', '2025-04-25 00:24:00', '2025-04-25 14:21:00', 'alya', 'itnership'),
-(12, 'KSL/2025/CSR/00005', 4, 'kyrol', '2025-04-24', 'Kesuma, 43949, Malaysia', 'Selangor', 'Beranang', '34799', 'jvndfkndflk', 'dslfdsnkf', 'dvldsnl', 'dsjvfsnlvk', 'Yes', 'ckn', '2025-04-19 15:36:00', '2025-04-25 15:36:00', 'alya', 'internship'),
-(13, 'KSL/2025/CSR/00006', 4, 'kyrol', '2025-04-24', 'Kesuma, 43949, Malaysia', 'Selangor', 'Beranang', '34799', 'cndfln', 'nldsdjl', 'vnlvnlf', 'cmlvdcvl', 'Yes', 'dsjdsvj', '2025-04-23 15:56:00', '2025-04-24 15:56:00', 'alya', 'internship'),
-(19, 'KSL/2025/CSR/00008', NULL, 'kyrol', '1980-03-05', 'Cillum culpa et aut', 'Sarawak', 'Duis enim velit eum ', 'Necessitatibus eu ex', 'Nisi sint perspiciat', 'Sequi voluptatem con', 'Omnis in iusto conse', 'Doloremque repudiand', 'Yes', 'Delectus voluptatem', '2011-10-10 23:48:00', '2003-01-21 00:22:00', 'Dennis Stephenson', 'Voluptatem Est duci'),
-(21, 'KSL/2025/CSR/00009', NULL, 'kyrol', '1997-03-06', 'Elit id sed unde i', 'Terengganu', 'Dolore omnis iusto e', 'Qui corporis ut reru', 'Anim rem quo sint se', 'Saepe ipsa minima u', 'Minim pariatur Magn', 'Aute nobis quo ad vi', 'Yes', 'Quisquam ut sapiente', '1970-03-28 02:59:00', '1998-05-16 02:31:00', 'Edward Barr', 'Irure ut sed sint r'),
-(23, 'K6X/2025/CSR/00001', NULL, 'kaysix', '1976-02-02', 'Elit id sed unde i', 'Terengganu', 'Dolore omnis iusto e', 'Qui corporis ut reru', 'Earum voluptatibus t', 'Tenetur laborum exer', 'Nulla ipsum qui rer', 'Magnam aut ratione v', 'Yes', 'A temporibus quod il', '2017-07-10 19:34:00', '2006-07-13 04:57:00', 'Damon Hawkins', 'Quam voluptate quia '),
-(24, 'KSL/2025/CSR/00010', 11, 'kyrol', '2004-01-31', 'Rerum non vitae irur', 'Melaka', 'Est et duis nihil e', 'Enim mollitia aperia', 'Ut corporis dolor an', 'In deserunt magni na', 'Et quae repudiandae ', 'Ex animi officia qu', 'Yes', 'Laudantium id quis', '2003-11-24 06:06:00', '2001-07-26 09:40:00', 'Melanie Snow', 'Distinctio Sit vol'),
-(25, 'K6X/2025/CSR/00002', 11, 'kaysix', '1989-08-21', 'Rerum non vitae irur', 'Melaka', 'Est et duis nihil e', 'Enim mollitia aperia', 'Dolore quis non volu', 'Proident repudianda', 'Accusamus minim id s', 'Porro quo et eu offi', 'Yes', 'Id cumque distincti', '2005-12-09 08:20:00', '1972-05-14 04:37:00', 'Trevor Rodgers', 'Cupiditate reprehend'),
-(26, 'K6X/2025/CSR/00003', 11, 'kaysix', '2011-01-16', 'Rerum non vitae irur', 'Selangor', 'Est et duis nihil e', 'Enim mollitia aperia', 'Voluptatibus expedit', 'Sed natus autem eum ', 'Vitae impedit elige', 'Quis nostrum aut max', 'Yes', 'Nihil quasi maiores ', '1981-06-09 06:08:00', '2004-06-14 07:28:00', 'Scarlett Fletcher', 'Dolorem fuga Magnam'),
-(27, 'KSL/2025/CSR/00011', NULL, 'kyrol', '1985-06-04', 'Aut quos culpa solu', 'Selangor', 'Nostrum sit cillum ', 'Cillum laborum Dele', 'Id in earum assumen', 'Soluta voluptate arc', 'Libero ut quam ea is', 'Culpa optio a qui e', 'Yes', 'Nulla quidem sed et ', '2008-02-16 09:34:00', '2005-11-19 18:00:00', 'Linus Nolan', 'Commodo nemo officii'),
-(31, 'KSL/2025/CSR/00089', 11, 'kyrol', '1990-09-23', 'Rerum non vitae irur', 'Melaka', 'Est et duis nihil e', 'Enim mollitia aperia', 'Minim magna a expedi', 'Elit dolore irure v', 'Sint qui tempore ab', 'Magnam optio assume', 'Yes', 'Sunt itaque consect', '1981-07-22 07:53:00', '1974-06-14 14:05:00', 'Elijah Cole', 'Labore aut quam culp'),
-(32, 'KSL/2025/CSR/00090', 12, 'kyrol', '1987-07-20', 'Omnis quia ratione s', 'Kedah', 'Aliquip dolores et u', 'Quo assumenda non es', 'Ea ad esse et repell', 'Mollit ratione sed c', 'Deserunt commodi atq', 'Iure adipisicing nis', 'Yes', 'Sed delectus aute t', '1977-02-04 09:59:00', '1981-04-16 19:41:00', 'Conan Hendrix', 'Quia dolore natus qu'),
-(33, 'K6X/2025/CSR/00030', 12, 'kaysix', '1998-09-26', 'Omnis quia ratione s', 'Kelantan', 'Aliquip dolores et u', 'Quo assumenda non es', 'Eum quod facilis dol', 'Veritatis nulla sit', 'Nemo inventore amet', 'Voluptatem qui quam', 'Yes', 'Et aut eu animi obc', '2014-01-12 10:04:00', '2017-02-28 03:39:00', 'Britanni Patterson', 'Magna ut deserunt ex'),
-(34, 'K6X/2025/CSR/00031', 12, 'kaysix', '1986-01-01', 'Omnis quia ratione s', 'Sabah', 'Aliquip dolores et u', 'Quo assumenda non es', 'Nulla nulla minus vo', 'Amet nulla in conse', 'Veniam et obcaecati', 'Dolor id laborum do', 'Yes', 'Necessitatibus aliqu', '1979-02-09 08:41:00', '1977-09-14 14:25:00', 'Tana Moody', 'In maxime quia dolor'),
-(35, 'K6X/2025/CSR/00032', 14, 'kaysix', '2020-06-14', 'Quibusdam fuga Do s', 'Perlis', 'Ut non natus odit do', 'Omnis eum distinctio', 'Excepturi aliquam of', 'Voluptatem ratione e', 'Dolor dicta ut culpa', 'Et aut quas consequa', 'Yes', 'Dolore esse facilis', '1994-04-28 01:58:00', '2014-07-17 20:45:00', 'Tyler Marquez', 'Reiciendis enim quas');
+INSERT INTO `csr_requests` (`id`, `csr_no`, `client_id`, `company`, `date`, `address`, `state`, `city`, `postcode`, `status_of_call`, `instruction_from`, `service_rendered`, `engineer_remarks`, `completed`, `service_completed`, `start_service`, `end_service`, `name`, `designation`, `customer_feedback`) VALUES
+(38, 'KSL/2025/CSR/00089', 4, 'kyrol', '1984-02-08', 'Kesuma, 43949, Malaysia', 'Perak', 'Beranang', '34799', 'Numquam eos ad veli', 'Consequatur ipsum ', 'Eiusmod odit sint e', 'In aut laudantium a', 'Yes', 'Consequatur qui eni', '1991-10-01 14:14:00', '1981-09-20 23:31:00', 'Heather Camacho', 'In voluptas est ab t', NULL),
+(39, 'K6X/2025/CSR/00030', 4, 'kaysix', '1985-08-25', 'Kesuma, 43949, Malaysia', 'Melaka', 'Beranang', '34799', 'Libero facere ullam ', 'Culpa corrupti vol', 'Omnis quia id explic', 'Iure aute ut aliqua', 'Yes', 'Ratione occaecat eos', '1992-01-26 12:48:00', '1973-11-27 06:05:00', 'Wyatt Bowers', 'Ipsum est quis ist', NULL),
+(40, 'KSL/2025/CSR/00090', 4, 'kyrol', '1989-07-04', 'Kesuma, 43949, Malaysia', 'Pahang', 'Beranang', '34799', 'Magni tempor rem rei', 'Aut qui modi facere ', 'Soluta voluptas reru', 'Aut sed dolore vel q', 'No', 'Et quis repudiandae ', '1993-01-04 18:55:00', '2008-07-25 06:39:00', 'Aline Hull', 'Ad sit quis maxime r', NULL),
+(41, 'KSL/2025/CSR/00091', 4, 'kyrol', '1994-07-28', 'Kesuma, 43949, Malaysia', 'Sabah', 'Beranang', '34799', 'Vel quia et magni ve', 'Laboris officia face', 'Et et pariatur Dolo', 'Corrupti qui ab con', 'Yes', 'Eveniet velit quam ', '1976-10-04 23:08:00', '1975-12-18 16:23:00', 'Evangeline Carr', 'Est labore sint et ', NULL),
+(42, 'K6X/2025/CSR/00031', 4, 'kaysix', '2014-09-09', 'Kesuma, 43949, Malaysia', 'Terengganu', 'Beranang', '34799', 'Dolor aliquip conseq', 'Voluptatem Eos err', 'Dolorem eius placeat', 'Accusantium doloremq', 'Yes', 'Est dolores irure h', '1986-07-06 10:12:00', '2013-02-01 23:20:00', 'Jana Barnett', 'Sunt veniam vitae ', NULL),
+(43, 'K6X/2025/CSR/00032', 4, 'kaysix', '1985-01-22', 'Kesuma, 43949, Malaysia', 'Negeri Sembilan', 'Beranang', '34799', 'Qui cillum exercitat', 'Quo est deserunt non', 'Nihil sunt molestia', 'Voluptatibus esse pr', 'Yes', 'Aut nobis vero elige', '2011-05-06 15:06:00', '2000-12-23 22:49:00', 'Anastasia Rhodes', 'Sint omnis omnis sed', NULL),
+(44, 'KSL/2025/CSR/00092', 17, 'kyrol', '2011-12-20', 'Et labore itaque qui', 'Perak', 'Sunt aut aliquid lab', 'Sunt maiores ex dol', 'Nihil dolore consequ', 'Nihil porro dignissi', 'Ea aliquid vitae nis', 'Obcaecati ut sed con', 'Yes', 'Eum proident non co', '2000-01-11 16:15:00', '1984-03-22 03:04:00', 'Neville Mcconnell', 'Officia incididunt q', NULL),
+(46, 'K6X/2025/CSR/00033', 17, 'kaysix', '2004-11-28', 'Et labore itaque qui', 'Pahang', 'Sunt aut aliquid lab', 'Sunt maiores ex dol', 'Sed voluptate omnis ', 'Enim minima aut natu', 'Quo hic quos magnam ', 'Velit quod rerum vol', 'Yes', 'Dolor nisi ut eligen', '2018-11-12 08:26:00', '1976-05-04 22:59:00', 'Steel House', 'Iure veritatis quisq', NULL),
+(47, 'K6X/2025/CSR/00034', 18, 'kaysix', '2020-03-08', 'Facilis mollitia sin', 'Negeri Sembilan', 'Doloribus labore est', 'Pariatur Rerum elit', 'Incidunt aut rem ac', 'In sed obcaecati ips', 'Sapiente ut qui dolo', 'Sit rerum exercitati', 'Yes', 'Officia quis earum q', '1987-03-21 10:24:00', '2002-02-05 06:52:00', 'Quon Frye', 'Aut nostrud ut neque', NULL);
 
 -- --------------------------------------------------------
 
@@ -128,12 +124,9 @@ CREATE TABLE `requests` (
 --
 
 INSERT INTO `requests` (`id`, `ticket_id`, `client_id`, `requester_name`, `requester_email`, `requester_phone`, `department`, `category`, `other_details`, `priority`, `issue_description`, `request_date`, `company`) VALUES
-(26, 'KSL/2025/CMR/00004', 4, 'mimi', 'mimi@gmail', '0123948232', 'hr dept', 'Software / Application', '', 'HIGH', 'broken', '2025-04-24 08:33:42', 'kyrol'),
-(27, 'KSL/2025/CMR/00005', 4, 'hihi', 'hihi@gmail.com', '01292933', 'HR Department', 'Network / Internet / Security', '', 'LOW', 'hfhsjfkdkdsdfs', '2025-04-24 13:02:24', 'kyrol'),
-(28, 'KSL/2025/CMR/00006', 4, 'yuyu', 'yyu@gmail.com', '2039393', 'djldlnjo', 'Network / Internet / Security', '', 'LOW', 'svkndfsfnlvl', '2025-04-24 15:37:08', 'kyrol'),
-(29, 'KSL/2025/CMR/00007', 4, 'dfjdlfon', 'ali@gmsmf.com', 'nfkldflkn', 'it djeej', 'Network / Internet / Security', '', 'LOW', 'njdfknd', '2025-04-24 15:38:20', 'kyrol'),
-(30, 'KSL/2025/CMR/00008', 4, 'dkjodfsldf', 'hihi@gmail.com', '012292', 'it dept', 'Network / Internet / Security', '', 'LOW', 'jndlfdfl', '2025-04-24 16:21:00', 'kyrol'),
-(33, 'K6X/2025/CMR/00002', 12, 'Baker Livingston', 'finylaka@mailinator.com', '+1 (745) 688-1811', 'Officia et ut alias ', 'Network / Internet / Security', '', 'MEDIUM', 'Aliquam irure quia iaaaaaaaaaaaaaaa', '2025-04-28 14:41:42', 'KYROL Security Labs (KSL)');
+(35, 'KSL/2025/CMR/00001', 4, 'Otto Gomez', 'zytysedowi@mailinator.com', '+1 (448) 586-3069', 'In deserunt autem es', 'IT Hardware', 'Hardware: Enim ipsum non aute', 'MEDIUM', 'Numquam ullamco sit', '2025-04-29 15:36:25', 'kyrol'),
+(36, 'K6X/2025/CMR/00001', 4, 'Rajah Salazar', 'wecuvumo@mailinator.com', '+1 (423) 493-7204', 'Nihil tempor asperio', '', 'Anim repudiandae rep', 'HIGH', 'Occaecat et sunt qu', '2025-04-29 15:36:55', 'kaysix'),
+(37, 'KSL/2025/CMR/00002', 17, 'Astra Nixon', 'zyti@mailinator.com', '+1 (295) 645-3861', 'Et amet consectetur', '', 'Rem obcaecati explic', 'LOW', 'Id et hic consectet', '2025-04-29 15:54:01', 'kyrol');
 
 -- --------------------------------------------------------
 
@@ -154,7 +147,7 @@ CREATE TABLE `signature_uploads` (
 --
 
 INSERT INTO `signature_uploads` (`id`, `csr_id`, `signature_type`, `signature_file`, `uploaded_at`) VALUES
-(1, 13, 'engineer', 'engineer_signature_13_1745481769.png', '2025-04-24 07:59:01');
+(5, 46, 'engineer', 'engineer_signature_46_1745913195.jpg', '2025-04-29 07:53:15');
 
 -- --------------------------------------------------------
 
@@ -175,8 +168,8 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`id`, `name`, `email`, `password`, `role`) VALUES
-(1, 'alya azuan', 'alya@kyrolsecuritylabs.com', '$2y$10$i7LRdRoNEruVPlqKGjW.5eiDF27ZHqIaF8bKsDjjs0gPbCoYvPIpi', 'employee'),
-(2, 'admin', 'admin@gmail.com', '$2y$10$EQWE7hODuLFJVWWqagcGy.TTknrfbiRI994XkCJG/6qwiqhJOQoGu', 'employee');
+(1, 'alya azuan', 'alya@kyrolsecuritylabs.com', '$2y$10$MQk3QE/R3ZBbHPzTD3SUtuB4.7BRyiwQfcA/3Gp.nQj4I3BBXJlJK', 'employee'),
+(2, 'admin', 'admin@gmail.com', '$2y$10$p09TpPkfC1hV0mKRuz0ZseXl.KB6dKf0ywVfF5nEOOJdgkvSJtUFS', 'admin');
 
 --
 -- Indexes for dumped tables
@@ -226,25 +219,25 @@ ALTER TABLE `users`
 -- AUTO_INCREMENT for table `clients`
 --
 ALTER TABLE `clients`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=19;
 
 --
 -- AUTO_INCREMENT for table `csr_requests`
 --
 ALTER TABLE `csr_requests`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=36;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=48;
 
 --
 -- AUTO_INCREMENT for table `requests`
 --
 ALTER TABLE `requests`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=34;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=38;
 
 --
 -- AUTO_INCREMENT for table `signature_uploads`
 --
 ALTER TABLE `signature_uploads`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT for table `users`

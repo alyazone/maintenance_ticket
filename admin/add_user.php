@@ -502,7 +502,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="../admin/manage_users.php" class="nav-link">
+                        <a href="../admin/manage_users.php" class="nav-link active">
                             <i class="fas fa-user-cog"></i>
                             <span>Manage Users</span>
                         </a>
