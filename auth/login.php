@@ -372,7 +372,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             </form>
             
             <div class="login-footer">
-                <p>Don't have an account? <a href="register.php">Register here</a></p>
+                <p>Don't have an account? Please contact the administrator to register.</p>
             </div>
         </div>
     </div>

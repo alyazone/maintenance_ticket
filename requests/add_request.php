@@ -16,6 +16,24 @@ if (!isset($_SESSION['selected_company'])) {
 // get clients for dropdown
 $clients_result = mysqli_query($conn, "SELECT * FROM clients WHERE is_deleted = 0 OR is_deleted IS NULL ORDER BY client_name ASC");
 
+// Calculate next ticket numbers for preview
+$year = date('Y');
+
+// Get the count for Kyrol
+$kyrol_count_query = mysqli_query($conn, "SELECT COUNT(*) as count FROM requests WHERE company = 'kyrol'");
+$kyrol_count_result = mysqli_fetch_assoc($kyrol_count_query);
+$kyrol_count = $kyrol_count_result['count'] + 1;
+$kyrol_preview = "KSL/$year/CMR/" . str_pad($kyrol_count, 5, '0', STR_PAD_LEFT);
+
+// Get the count for Kaysix
+$kaysix_count_query = mysqli_query($conn, "SELECT COUNT(*) as count FROM requests WHERE company = 'kaysix'");
+$kaysix_count_result = mysqli_fetch_assoc($kaysix_count_query);
+$kaysix_count = $kaysix_count_result['count'] + 1;
+$kaysix_preview = "K6X/$year/CMR/" . str_pad($kaysix_count, 5, '0', STR_PAD_LEFT);
+
+// Set initial preview based on selected company
+$initial_preview = ($_SESSION['selected_company'] == 'kaysix') ? $kaysix_preview : $kyrol_preview;
+
 // process form submission
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     // get form data
@@ -778,9 +796,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     </li>
                     <?php if ($_SESSION['role'] == 'admin'): ?>
                     <li class="nav-item">
-                        <a href="../reports/index.php" class="nav-link">
-                            <i class="fas fa-chart-bar"></i>
-                            <span>Reports</span>
+                        <a href="../admin/manage_users.php" class="nav-link">
+                            <i class="fas fa-user-cog"></i>
+                            <span>Manage Users</span>
                         </a>
                     </li>
                     <?php endif; ?>
@@ -813,7 +831,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <?php if (isset($ticket_id)): ?>
                         <i class="fas fa-ticket-alt"></i> <?php echo $ticket_id; ?>
                     <?php else: ?>
-                        <i class="fas fa-ticket-alt"></i> <span id="ticket-preview">Ticket ID will be generated</span>
+                        <i class="fas fa-ticket-alt"></i> <span id="ticket-preview"><?php echo $initial_preview; ?></span>
                     <?php endif; ?>
                 </div>
             </div>
@@ -847,7 +865,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                                     <label for="company_kyrol">
                                         <i class="fas fa-shield-alt"></i>
                                         KYROL Security Labs
-                                        <div class="ticket-preview">KSL/<?php echo date('Y'); ?>/CMR/00000</div>
+                                        <div class="ticket-preview"><?php echo $kyrol_preview; ?></div>
                                     </label>
                                 </div>
                                 <div class="company-item">
@@ -855,7 +873,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                                     <label for="company_kaysix">
                                         <i class="fas fa-building"></i>
                                         Kaysix Sdn Bhd
-                                        <div class="ticket-preview">K6X/<?php echo date('Y'); ?>/CMR/00000</div>
+                                        <div class="ticket-preview"><?php echo $kaysix_preview; ?></div>
                                     </label>
                                 </div>
                             </div>
@@ -1040,13 +1058,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         const companyKyrol = document.getElementById('company_kyrol');
         const companyKaysix = document.getElementById('company_kaysix');
         const ticketPreview = document.getElementById('ticket-preview');
-        const year = new Date().getFullYear();
+        const kyrolPreview = "<?php echo $kyrol_preview; ?>";
+        const kaysixPreview = "<?php echo $kaysix_preview; ?>";
         
         function updateTicketPreview() {
             if (companyKaysix.checked) {
-                ticketPreview.textContent = `K6X/${year}/CMR/00000`;
+                ticketPreview.textContent = kaysixPreview;
             } else {
-                ticketPreview.textContent = `KSL/${year}/CMR/00000`;
+                ticketPreview.textContent = kyrolPreview;
             }
         }
         

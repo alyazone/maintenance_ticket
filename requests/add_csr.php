@@ -114,8 +114,55 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 // Get preview CSR numbers for display
 $year = date('Y');
-$kyrol_preview = "KSL/$year/CSR/00089";
-$kaysix_preview = "K6X/$year/CSR/00030";
+
+// Calculate next CSR number for Kyrol
+$kyrol_prefix = "KSL";
+$kyrol_starting_number = 89;
+$kyrol_max_number = $kyrol_starting_number - 1;
+
+$kyrol_csr_query = mysqli_query($conn, "SELECT csr_no FROM csr_requests 
+                                     WHERE company = 'kyrol' 
+                                     AND csr_no LIKE '$kyrol_prefix/$year/CSR/%'");
+
+while ($csr_row = mysqli_fetch_assoc($kyrol_csr_query)) {
+    $csr_parts = explode('/', $csr_row['csr_no']);
+    if (count($csr_parts) == 4) {
+        $current_number = intval($csr_parts[3]);
+        if ($current_number > $kyrol_max_number) {
+            $kyrol_max_number = $current_number;
+        }
+    }
+}
+
+$kyrol_next_number = max($kyrol_max_number + 1, $kyrol_starting_number);
+$kyrol_formatted_number = str_pad($kyrol_next_number, 5, '0', STR_PAD_LEFT);
+$kyrol_preview = "$kyrol_prefix/$year/CSR/$kyrol_formatted_number";
+
+// Calculate next CSR number for Kaysix
+$kaysix_prefix = "K6X";
+$kaysix_starting_number = 30;
+$kaysix_max_number = $kaysix_starting_number - 1;
+
+$kaysix_csr_query = mysqli_query($conn, "SELECT csr_no FROM csr_requests 
+                                     WHERE company = 'kaysix' 
+                                     AND csr_no LIKE '$kaysix_prefix/$year/CSR/%'");
+
+while ($csr_row = mysqli_fetch_assoc($kaysix_csr_query)) {
+    $csr_parts = explode('/', $csr_row['csr_no']);
+    if (count($csr_parts) == 4) {
+        $current_number = intval($csr_parts[3]);
+        if ($current_number > $kaysix_max_number) {
+            $kaysix_max_number = $current_number;
+        }
+    }
+}
+
+$kaysix_next_number = max($kaysix_max_number + 1, $kaysix_starting_number);
+$kaysix_formatted_number = str_pad($kaysix_next_number, 5, '0', STR_PAD_LEFT);
+$kaysix_preview = "$kaysix_prefix/$year/CSR/$kaysix_formatted_number";
+
+// Set default preview based on selected company
+$default_preview = ($_SESSION['selected_company'] == 'kaysix') ? $kaysix_preview : $kyrol_preview;
 ?>
 
 <!DOCTYPE html>
@@ -760,9 +807,9 @@ $kaysix_preview = "K6X/$year/CSR/00030";
                     </li>
                     <?php if ($_SESSION['role'] == 'admin'): ?>
                     <li class="nav-item">
-                        <a href="../reports/index.php" class="nav-link">
-                            <i class="fas fa-chart-bar"></i>
-                            <span>Reports</span>
+                        <a href="../admin/manage_users.php" class="nav-link">
+                            <i class="fas fa-user-cog"></i>
+                            <span>Manage Users</span>
                         </a>
                     </li>
                     <?php endif; ?>
@@ -795,7 +842,7 @@ $kaysix_preview = "K6X/$year/CSR/00030";
                     <?php if (isset($csr_no)): ?>
                         <i class="fas fa-file-alt"></i> <?php echo $csr_no; ?>
                     <?php else: ?>
-                        <i class="fas fa-file-alt"></i> <span id="csr-preview">CSR No. will be generated</span>
+                        <i class="fas fa-file-alt"></i> <span id="csr-preview"><?php echo $default_preview; ?></span>
                     <?php endif; ?>
                 </div>
             </div>
@@ -971,6 +1018,10 @@ $kaysix_preview = "K6X/$year/CSR/00030";
                                 </div>
                             </div>
                         </div>
+                        <div class="form-group">
+                            <label class="form-label">Signature</label>
+                            <p class="text-muted" style="color: var(--gray-500); font-size: 0.875rem;">Signature will be collected on the printed form.</p>
+                        </div>
                     </div>
                     
                     <div class="form-actions">
@@ -1010,9 +1061,9 @@ $kaysix_preview = "K6X/$year/CSR/00030";
         
         function updateCSRPreview() {
             if (companyKaysix.checked) {
-                csrPreview.textContent = `K6X/${year}/CSR/00030`;
+                csrPreview.textContent = `<?php echo $kaysix_preview; ?>`;
             } else {
-                csrPreview.textContent = `KSL/${year}/CSR/00089`;
+                csrPreview.textContent = `<?php echo $kyrol_preview; ?>`;
             }
         }
         
