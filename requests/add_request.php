@@ -752,15 +752,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <i class="fas fa-tools"></i>
                     <span>KYROL Maintenance</span>
                 </div>
-                
-                <!-- Company Badge -->
-                <div class="company-badge <?php echo $_SESSION['selected_company']; ?>">
-                    <?php if ($_SESSION['selected_company'] == 'kyrol'): ?>
-                        <i class="fas fa-shield-alt"></i> Kyrol Security Labs
-                    <?php else: ?>
-                        <i class="fas fa-building"></i> Kaysix Sdn Bhd
-                    <?php endif; ?>
-                </div>
             </div>
             
             <div class="nav-menu">
@@ -786,6 +777,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     </li>
                 </ul>
                 
+                <?php if ($_SESSION['role'] == 'admin'): ?>
                 <div class="nav-section">Management</div>
                 <ul class="nav-list">
                     <li class="nav-item">
@@ -794,15 +786,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             <span>Manage Clients</span>
                         </a>
                     </li>
-                    <?php if ($_SESSION['role'] == 'admin'): ?>
                     <li class="nav-item">
                         <a href="../admin/manage_users.php" class="nav-link">
                             <i class="fas fa-user-cog"></i>
                             <span>Manage Users</span>
                         </a>
                     </li>
-                    <?php endif; ?>
                 </ul>
+                <?php endif; ?>
                 
                 <div class="nav-section">Account</div>
                 <ul class="nav-list">

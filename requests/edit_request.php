@@ -815,6 +815,7 @@ if (isset($request['company']) && $request['company'] == 'Kaysix Sdn Bhd') {
                     </li>
                 </ul>
                 
+                <?php if ($_SESSION['role'] == 'admin'): ?>
                 <div class="nav-section">Management</div>
                 <ul class="nav-list">
                     <li class="nav-item">
@@ -823,15 +824,14 @@ if (isset($request['company']) && $request['company'] == 'Kaysix Sdn Bhd') {
                             <span>Manage Clients</span>
                         </a>
                     </li>
-                    <?php if ($_SESSION['role'] == 'admin'): ?>
                     <li class="nav-item">
                         <a href="../admin/manage_users.php" class="nav-link">
                             <i class="fas fa-user-cog"></i>
                             <span>Manage Users</span>
                         </a>
                     </li>
-                    <?php endif; ?>
                 </ul>
+                <?php endif; ?>
                 
                 <div class="nav-section">Account</div>
                 <ul class="nav-list">
