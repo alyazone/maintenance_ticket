@@ -1,0 +1,105 @@
+2025-05-06 02:20:08: Script started
+2025-05-06 02:20:08: CSR ID: 57
+2025-05-06 02:20:08: Attachments query: SELECT a.*, u.name as uploader_name 
+                     FROM csr_attachments a 
+                     LEFT JOIN users u ON a.uploaded_by = u.id 
+                     WHERE a.csr_id = 57 
+                     ORDER BY a.uploaded_at DESC
+2025-05-06 02:20:08: Attachments query successful, found 0 attachments
+2025-05-06 02:20:08: Script preparation complete, rendering page
+2025-05-06 02:20:10: Script started
+2025-05-06 02:20:10: CSR ID: 57
+2025-05-06 02:20:10: Attachments query: SELECT a.*, u.name as uploader_name 
+                     FROM csr_attachments a 
+                     LEFT JOIN users u ON a.uploaded_by = u.id 
+                     WHERE a.csr_id = 57 
+                     ORDER BY a.uploaded_at DESC
+2025-05-06 02:20:10: Attachments query successful, found 0 attachments
+2025-05-06 02:20:10: Script preparation complete, rendering page
+2025-05-06 02:20:11: Script started
+2025-05-06 02:20:11: CSR ID: 57
+2025-05-06 02:20:11: Attachments query: SELECT a.*, u.name as uploader_name 
+                     FROM csr_attachments a 
+                     LEFT JOIN users u ON a.uploaded_by = u.id 
+                     WHERE a.csr_id = 57 
+                     ORDER BY a.uploaded_at DESC
+2025-05-06 02:20:11: Attachments query successful, found 0 attachments
+2025-05-06 02:20:11: Script preparation complete, rendering page
+2025-05-06 02:20:13: Script started
+2025-05-06 02:20:13: CSR ID: 57
+2025-05-06 02:20:13: Attachments query: SELECT a.*, u.name as uploader_name 
+                     FROM csr_attachments a 
+                     LEFT JOIN users u ON a.uploaded_by = u.id 
+                     WHERE a.csr_id = 57 
+                     ORDER BY a.uploaded_at DESC
+2025-05-06 02:20:13: Attachments query successful, found 0 attachments
+2025-05-06 02:20:13: Script preparation complete, rendering page
+2025-05-06 02:20:13: Script started
+2025-05-06 02:20:13: CSR ID: 57
+2025-05-06 02:20:13: Attachments query: SELECT a.*, u.name as uploader_name 
+                     FROM csr_attachments a 
+                     LEFT JOIN users u ON a.uploaded_by = u.id 
+                     WHERE a.csr_id = 57 
+                     ORDER BY a.uploaded_at DESC
+2025-05-06 02:20:13: Attachments query successful, found 0 attachments
+2025-05-06 02:20:13: Script preparation complete, rendering page
+2025-05-06 02:20:14: Script started
+2025-05-06 02:20:14: CSR ID: 57
+2025-05-06 02:20:14: Attachments query: SELECT a.*, u.name as uploader_name 
+                     FROM csr_attachments a 
+                     LEFT JOIN users u ON a.uploaded_by = u.id 
+                     WHERE a.csr_id = 57 
+                     ORDER BY a.uploaded_at DESC
+2025-05-06 02:20:14: Attachments query successful, found 0 attachments
+2025-05-06 02:20:14: Script preparation complete, rendering page
+2025-05-06 02:20:14: Script started
+2025-05-06 02:20:14: CSR ID: 57
+2025-05-06 02:20:14: Attachments query: SELECT a.*, u.name as uploader_name 
+                     FROM csr_attachments a 
+                     LEFT JOIN users u ON a.uploaded_by = u.id 
+                     WHERE a.csr_id = 57 
+                     ORDER BY a.uploaded_at DESC
+2025-05-06 02:20:14: Attachments query successful, found 0 attachments
+2025-05-06 02:20:14: Script preparation complete, rendering page
+2025-05-06 02:20:15: Script started
+2025-05-06 02:20:15: CSR ID: 57
+2025-05-06 02:20:15: Attachments query: SELECT a.*, u.name as uploader_name 
+                     FROM csr_attachments a 
+                     LEFT JOIN users u ON a.uploaded_by = u.id 
+                     WHERE a.csr_id = 57 
+                     ORDER BY a.uploaded_at DESC
+2025-05-06 02:20:15: Attachments query successful, found 0 attachments
+2025-05-06 02:20:15: Script preparation complete, rendering page
+2025-05-06 02:20:24: Script started
+2025-05-06 02:20:24: CSR ID: 57
+2025-05-06 02:20:24: Attachment upload started
+2025-05-06 02:20:24: POST data: Array
+(
+    [upload_attachment] => 
+)
+
+2025-05-06 02:20:24: FILES data: Array
+(
+    [attachment] => Array
+        (
+            [name] => photo_2025-04-23_10-59-14.jpg
+            [full_path] => photo_2025-04-23_10-59-14.jpg
+            [type] => image/jpeg
+            [tmp_name] => C:\xampp\tmp\php7EA1.tmp
+            [error] => 0
+            [size] => 92280
+        )
+
+)
+
+2025-05-06 02:20:24: No user ID found in session
+2025-05-06 02:20:24: Invalid user ID: 0
+2025-05-06 02:20:24: Script started
+2025-05-06 02:20:24: CSR ID: 57
+2025-05-06 02:20:24: Attachments query: SELECT a.*, u.name as uploader_name 
+                     FROM csr_attachments a 
+                     LEFT JOIN users u ON a.uploaded_by = u.id 
+                     WHERE a.csr_id = 57 
+                     ORDER BY a.uploaded_at DESC
+2025-05-06 02:20:24: Attachments query successful, found 0 attachments
+2025-05-06 02:20:24: Script preparation complete, rendering page

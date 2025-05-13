@@ -2,6 +2,28 @@
 include '../config/db.php';
 session_start();
 
+error_log('Session contents: ' . print_r($_SESSION, true));
+
+// to debug the upload process
+if (isset($_POST['upload_attachment'])) {
+    error_log('Attachment upload attempted');
+    error_log('FILES data: ' . print_r($_FILES, true));
+    error_log('POST data: ' . print_r($_POST, true));
+    error_log('User ID: ' . (isset($_SESSION['user_id']) ? $_SESSION['user_id'] : 
+              (isset($_SESSION['user']['id']) ? $_SESSION['user']['id'] : 'Not found')));
+}
+
+
+// Debug file uploads
+if (isset($_FILES) && !empty($_FILES)) {
+    error_log('Files uploaded: ' . print_r($_FILES, true));
+}
+
+// Debug POST data
+if (isset($_POST) && !empty($_POST)) {
+    error_log('POST data: ' . print_r($_POST, true));
+}
+
 if (!isset($_SESSION['user'])) {
   header("Location: ../auth/login.php");
   exit();
@@ -14,6 +36,7 @@ if (!isset($_GET['id'])) {
 }
 
 $request_id = mysqli_real_escape_string($conn, $_GET['id']);
+$csr_id = $request_id; // Assign request_id to csr_id
 
 // Get CSR details
 $query = "SELECT c.*, cl.client_name, cl.address as client_address, cl.city as client_city, 
@@ -189,73 +212,86 @@ if (isset($_POST['upload_customer_signature'])) {
 
 // Handle attachment upload
 if (isset($_POST['upload_attachment'])) {
-    if (isset($_FILES['attachment']) && $_FILES['attachment']['error'] == 0) {
-        $allowed = ['jpg', 'jpeg', 'png', 'gif'];
-        $filename = $_FILES['attachment']['name'];
-        $filetype = pathinfo($filename, PATHINFO_EXTENSION);
-        
-        // Verify file extension
-        if (in_array(strtolower($filetype), $allowed)) {
-            // Generate unique filename
-            $new_filename = 'attachment_' . $request_id . '_' . time() . '.' . $filetype;
-            $upload_path = '../uploads/attachments/' . $new_filename;
+    error_log('Upload attachment form submitted');
+    
+    // Check if user is logged in - handle both session structures
+    $user_id = null;
+    if (isset($_SESSION['user_id'])) {
+        $user_id = $_SESSION['user_id'];
+    } elseif (isset($_SESSION['user']['id'])) {
+        $user_id = $_SESSION['user']['id'];
+    }
+    
+    if (!$user_id) {
+        error_log('No user ID in session');
+        $error = "You must be logged in to upload attachments";
+    } else {
+        if (isset($_FILES['attachment']) && $_FILES['attachment']['error'] == 0) {
+            $file_name = $_FILES['attachment']['name'];
+            $file_size = $_FILES['attachment']['size'];
+            $file_tmp = $_FILES['attachment']['tmp_name'];
+            $file_type = $_FILES['attachment']['type'];
             
-            // Create directory if it doesn't exist
-            if (!file_exists('../uploads/attachments/')) {
-                mkdir('../uploads/attachments/', 0777, true);
-            }
+            // Validate file type
+            $allowed = ['jpg', 'jpeg', 'png', 'gif'];
+            $file_ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
             
-            // Upload file
-            if (move_uploaded_file($_FILES['attachment']['tmp_name'], $upload_path)) {
-                // Debug session data
-                // echo '<pre>'; print_r($_SESSION); echo '</pre>'; exit;
-                
-                // Get user ID from session - handle different session structures
-                $user_id = 0; // Default fallback
-                
-                if (isset($_SESSION['user'])) {
-                    if (is_array($_SESSION['user']) && isset($_SESSION['user']['id'])) {
-                        // Standard structure: $_SESSION['user']['id']
-                        $user_id = $_SESSION['user']['id'];
-                    } elseif (is_object($_SESSION['user']) && isset($_SESSION['user']->id)) {
-                        // Object structure: $_SESSION['user']->id
-                        $user_id = $_SESSION['user']->id;
-                    } elseif (is_numeric($_SESSION['user'])) {
-                        // Simple structure: $_SESSION['user'] is the ID
-                        $user_id = $_SESSION['user'];
-                    }
-                } elseif (isset($_SESSION['id'])) {
-                    // Alternative structure: $_SESSION['id']
-                    $user_id = $_SESSION['id'];
-                }
-                
-                if ($user_id > 0) {
-                    $insert_query = "INSERT INTO csr_attachments (csr_id, file_name, file_path, uploaded_by) VALUES ($request_id, '$filename', '$new_filename', $user_id)";
-                    
-                    if (mysqli_query($conn, $insert_query)) {
-                        $message = "Attachment uploaded successfully.";
-                    } else {
-                        $error = "Error saving attachment: " . mysqli_error($conn);
-                    }
-                } else {
-                    // Try to insert without user ID if we can't find it
-                    // This is a fallback solution - ideally you should fix the session structure
-                    $insert_query = "INSERT INTO csr_attachments (csr_id, file_name, file_path, uploaded_by) VALUES ($request_id, '$filename', '$new_filename', 1)";
-                    
-                    if (mysqli_query($conn, $insert_query)) {
-                        $message = "Attachment uploaded successfully (with default user).";
-                    } else {
-                        $error = "Error saving attachment: " . mysqli_error($conn);
-                    }
-                }
+            if (!in_array($file_ext, $allowed)) {
+                $error = "Invalid file type. Only JPG, JPEG, PNG and GIF files are allowed.";
             } else {
-                $error = "Error uploading file.";
+                // Create uploads directory if it doesn't exist
+                $upload_dir = "../uploads/csr_attachments/";
+                if (!file_exists($upload_dir)) {
+                    if (!mkdir($upload_dir, 0777, true)) {
+                        error_log("Failed to create directory: $upload_dir");
+                        $error = "Failed to create upload directory";
+                    }
+                }
+                
+                if (empty($error)) {
+                    // Generate unique filename
+                    $unique_file_name = uniqid() . '_' . $file_name;
+                    $upload_path = $upload_dir . $unique_file_name;
+                    
+                    if (move_uploaded_file($file_tmp, $upload_path)) {
+                        $file_name = mysqli_real_escape_string($conn, $file_name);
+                        $unique_file_name = mysqli_real_escape_string($conn, $unique_file_name);
+                        
+                        $insert_query = "INSERT INTO csr_attachments (csr_id, file_name, file_path, uploaded_by) 
+                                       VALUES ($csr_id, '$file_name', '$unique_file_name', $user_id)";
+                        
+                        if (mysqli_query($conn, $insert_query)) {
+                            $message = "Attachment uploaded successfully";
+                            // Refresh the attachments list
+                            $attachments_query = "SELECT a.*, u.name as uploader_name 
+                                                FROM csr_attachments a 
+                                                JOIN users u ON a.uploaded_by = u.id 
+                                                WHERE a.csr_id = $request_id 
+                                                ORDER BY a.uploaded_at DESC";
+                            $attachments_result = mysqli_query($conn, $attachments_query);
+                            $attachments = [];
+                            if ($attachments_result && mysqli_num_rows($attachments_result) > 0) {
+                                while ($attachment = mysqli_fetch_assoc($attachments_result)) {
+                                    $attachments[] = $attachment;
+                                }
+                            }
+                        } else {
+                            error_log("Database error: " . mysqli_error($conn));
+                            $error = "Failed to save attachment record";
+                            // Remove the uploaded file if database insert fails
+                            if (file_exists($upload_path)) {
+                                unlink($upload_path);
+                            }
+                        }
+                    } else {
+                        error_log("Failed to move uploaded file. Error code: " . $_FILES['attachment']['error']);
+                        $error = "Failed to upload file";
+                    }
+                }
             }
         } else {
-            $error = "Invalid file type. Only JPG, JPEG, PNG and GIF files are allowed.";
+            $error = "Please select a valid file to upload";
         }
-    } else {
-        $error = "Please select a file to upload.";
     }
 }
 
@@ -779,7 +815,7 @@ body {
 }
 
 .customer-feedback-signature {
-  height: 80px !important;
+  height: 35px;
   vertical-align: middle;
 }
 
@@ -1028,74 +1064,99 @@ body {
 }
 
 @media print {
+  /* Remove browser's default header and footer completely */
   @page {
-      margin: 0;
-      size: auto;
+    margin: 0;
+    size: A4;
   }
-
-  /* Hide browser's default header and footer */
-  @page {
-      margin: 0;
+  
+  html, body {
+    width: 210mm;
+    height: 297mm;
+    margin: 0;
+    padding: 0;
   }
   
   body {
-      margin: 0;
-      padding: 15mm;
+    padding: 15mm;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   
-  /* Hide URL and page numbers */
-  html {
-      height: 100%;
-  }
-  
-  .sidebar, .header, .back-link, .form-actions, .mobile-toggle, .overlay, .form-description, .signature-upload-section, .attachments-section {
-      display: none !important;
+  /* Hide all UI elements except the actual report */
+  .sidebar, .header, .back-link, .form-actions, .mobile-toggle, .overlay, 
+  .form-description, .signature-upload-section, .attachments-section {
+    display: none !important;
   }
   
   .main-content {
-      margin-left: 0;
-      padding: 0;
+    margin: 0 !important;
+    padding: 0 !important;
   }
   
   .request-form {
-      box-shadow: none;
-      border: none;
+    box-shadow: none !important;
+    border: none !important;
   }
   
-  body {
-      background-color: white;
-  }
-  
+  /* Clean design for PDF */
   .csr-pdf {
-      box-shadow: none;
-      padding: 0;
-      max-width: 100%;
-      border: none;
+    box-shadow: none !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    border: none !important;
+    font-family: 'Arial', sans-serif !important;
   }
   
+  /* Ensure colors print properly */
   .csr-title-bar {
-      background-color: var(--csr-header-bg) !important;
-      color: white !important;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
+    background-color: var(--csr-header-bg) !important;
+    color: white !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   
   .csr-section-title {
-      background-color: var(--csr-section-bg) !important;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
+    background-color: var(--csr-section-bg) !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   
   .csr-table th {
-      background-color: var(--csr-table-header) !important;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
+    background-color: var(--csr-table-header) !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   
   .csr-signature-box {
-      background-color: var(--csr-highlight) !important;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
+    background-color: var(--csr-highlight) !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  
+  /* Force page break before customer feedback section */
+  .page-break {
+    page-break-before: always !important;
+  }
+  
+  /* Ensure images display properly */
+  .signature-image, .attachment-image {
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain !important;
+  }
+  
+  /* Hide URL and page numbers from footer */
+  @page { margin-bottom: 0; }
+  
+  /* Remove any browser-generated content */
+  @page :first {
+    margin-top: 0;
+  }
+  
+  /* Hide any browser-specific elements */
+  head, script, link, meta {
+    display: none !important;
   }
 }
 
@@ -1114,6 +1175,7 @@ body {
   left: 50%;
   transform: translate(-50%, -50%);
   object-fit: contain;
+  page-break-inside: avoid !important;
 }
   </style>
 </head>
@@ -1207,17 +1269,6 @@ body {
           
           <!-- Regular View -->
           <div class="request-form">
-              <div class="form-header">
-                  <img src="<?php echo $logoPath; ?>" alt="<?php echo ($csr['company'] == 'kaysix') ? 'Kaysix' : 'Kyrol'; ?> Logo" class="form-logo">
-                  <div class="ticket-id">
-                      <i class="fas fa-file-alt"></i> CSR No.: <?php echo $csr['csr_no']; ?>
-                  </div>
-              </div>
-              
-              <div class="form-title">
-                  CUSTOMER SERVICE REPORT (CSR)
-              </div>
-              
               <div class="form-description">
                   <p>This form contains the details of the submitted customer service report.</p>
               </div>
@@ -1336,7 +1387,7 @@ body {
                       </tr>
                   </table>
                   
-                  <div class="csr-section-title">Customer Feedback</div>
+                  <div class="csr-section-title page-break">Customer Feedback</div>
                   
                   <table class="csr-table customer-feedback-table">
                       <tr>
@@ -1361,26 +1412,34 @@ body {
                       </tr>
                   </table>
                   
-                  <!-- Attachments Section -->
+                  <!-- Attachments Section in the PDF view -->
                   <div class="csr-section-title">Attachments</div>
-                  
+
                   <table class="csr-table">
                       <?php if (count($attachments) > 0): ?>
                       <tr>
-                          <th width="50%">File Name</th>
+                          <th width="50%">File</th>
                           <th width="25%">Uploaded By</th>
                           <th width="25%">Date</th>
                       </tr>
                       <?php foreach ($attachments as $attachment): ?>
                       <tr>
-                          <td><?php echo $attachment['file_name']; ?></td>
-                          <td><?php echo $attachment['uploader_name']; ?></td>
+                          <td>
+                              <div style="display: flex; flex-direction: column; align-items: center;">
+                                  <img src="../uploads/csr_attachments/<?php echo htmlspecialchars($attachment['file_path']); ?>" 
+                                      alt="<?php echo htmlspecialchars($attachment['file_name']); ?>" 
+                                      class="attachment-image"
+                                      style="max-width: 150px; max-height: 100px; margin-bottom: 5px;">
+                                  <small><?php echo htmlspecialchars($attachment['file_name']); ?></small>
+                              </div>
+                          </td>
+                          <td><?php echo htmlspecialchars($attachment['uploader_name']); ?></td>
                           <td><?php echo date('d/m/Y', strtotime($attachment['uploaded_at'])); ?></td>
                       </tr>
                       <?php endforeach; ?>
                       <?php else: ?>
                       <tr>
-                          <td colspan="3" class="text-center">No attachments found</td>
+                          <td colspan="3" style="text-align: center;">No attachments found</td>
                       </tr>
                       <?php endif; ?>
                   </table>
@@ -1472,63 +1531,65 @@ body {
                   </div>
               </div>
               
-              <!-- Attachments Section -->
+              <!-- Attachments Section -->    
               <div class="attachments-section">
                   <div class="attachments-title">
-                      <i class="fas fa-paperclip"></i> Attachments
+                      <i class="fas fa-paperclip"></i> Attachments Management
                   </div>
                   
-                  <table class="attachments-table">
-                      <thead>
-                          <tr>
-                              <th width="40%">File Name</th>
-                              <th width="25%">Uploaded By</th>
-                              <th width="20%">Date</th>
-                              <th width="15%">Actions</th>
-                          </tr>
-                      </thead>
-                      <tbody>
-                          <?php if (count($attachments) > 0): ?>
-                              <?php foreach ($attachments as $attachment): ?>
-                              <tr>
-                                  <td><?php echo $attachment['file_name']; ?></td>
-                                  <td><?php echo $attachment['uploader_name']; ?></td>
-                                  <td><?php echo date('d/m/Y H:i', strtotime($attachment['uploaded_at'])); ?></td>
-                                  <td>
-                                      <div class="attachment-actions">
-                                          <a href="../uploads/attachments/<?php echo $attachment['file_path']; ?>" class="btn btn-sm btn-primary" target="_blank">
-                                              <i class="fas fa-eye"></i> View
-                                          </a>
-                                          <a href="delete_attachment.php?id=<?php echo $attachment['id']; ?>&csr_id=<?php echo $request_id; ?>" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure you want to delete this attachment?');">
-                                              <i class="fas fa-trash"></i> Delete
-                                          </a>
-                                      </div>
-                                  </td>
-                              </tr>
-                              <?php endforeach; ?>
-                          <?php else: ?>
-                              <tr>
-                                  <td colspan="4" class="text-center">No attachments found</td>
-                              </tr>
-                          <?php endif; ?>
-                      </tbody>
-                  </table>
-                  
-                  <div class="attachment-upload-form">
+                  <div class="signature-upload-form">
                       <h4>Upload New Attachment</h4>
                       <form method="POST" enctype="multipart/form-data">
                           <div class="form-group">
-                              <label for="attachment" class="form-label">Select Image File</label>
+                              <label for="attachment" class="form-label">Upload Attachment Image</label>
                               <input type="file" id="attachment" name="attachment" class="form-control" accept="image/*" required>
                               <small style="color: var(--gray-500);">Accepted formats: JPG, JPEG, PNG, GIF</small>
                           </div>
+                          
+                          <div id="attachment-preview" class="signature-preview" style="display: none;">
+                              <p>Preview:</p>
+                              <img src="" alt="Attachment Preview">
+                          </div>
+                          
                           <button type="submit" name="upload_attachment" class="btn btn-primary">
                               <i class="fas fa-upload"></i> Upload Attachment
                           </button>
                       </form>
                   </div>
+                  
+                  <div class="signature-upload-form">
+                      <h4>Existing Attachments</h4>
+                      <?php if (count($attachments) > 0): ?>
+                          <div class="attachments-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; margin-top: 1rem;">
+                              <?php foreach ($attachments as $attachment): ?>
+                              <div class="attachment-card" style="background-color: var(--gray-50); border-radius: 0.375rem; padding: 1rem; border: 1px solid var(--gray-200);">
+                                  <div class="attachment-preview" style="margin-bottom: 0.75rem;">
+                                      <img src="../uploads/csr_attachments/<?php echo htmlspecialchars($attachment['file_path']); ?>" 
+                                          alt="<?php echo htmlspecialchars($attachment['file_name']); ?>" 
+                                          style="width: 100%; height: 150px; object-fit: cover; border-radius: 0.25rem;">
+                                  </div>
+                                  <div class="attachment-info">
+                                      <div class="attachment-name" style="font-weight: 500; margin-bottom: 0.25rem;">
+                                          <?php echo htmlspecialchars($attachment['file_name']); ?>
+                                      </div>
+                                      <div class="attachment-meta" style="font-size: 0.75rem; color: var(--gray-500);">
+                                          <div>Uploaded by: <?php echo htmlspecialchars($attachment['uploader_name']); ?></div>
+                                          <div>Date: <?php echo date('d/m/Y', strtotime($attachment['uploaded_at'])); ?></div>
+                                      </div>
+                                  </div>
+                              </div>
+                              <?php endforeach; ?>
+                          </div>
+                      <?php else: ?>
+                          <div style="text-align: center; padding: 1rem; color: var(--gray-500); background-color: var(--gray-50); border-radius: 0.375rem; border: 1px solid var(--gray-200);">
+                              <i class="fas fa-info-circle" style="margin-right: 0.5rem;"></i>
+                              No attachments found
+                          </div>
+                      <?php endif; ?>
+                  </div>
               </div>
-              
+
+              <!-- end here -->
               <div class="form-actions">
                   <a href="view_request.php" class="btn btn-secondary">
                       <i class="fas fa-arrow-left"></i> Back to Requests
@@ -1545,6 +1606,37 @@ body {
       </div>
   </div>
   
+  <script>
+    // Additional script to help suppress browser headers/footers
+    function printCSR() {
+        const style = document.createElement('style');
+        style.textContent = `
+            @page {
+                size: A4;
+                margin: 0;
+            }
+            @media print {
+                html, body {
+                    width: 210mm;
+                    height: 297mm;
+                }
+                body {
+                    margin: 15mm;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+        window.print();
+        document.head.removeChild(style);
+    }
+    
+    // Replace the default print button click handler
+    document.querySelector('button[onclick="window.print()"]').onclick = function() {
+        printCSR();
+        return false;
+    };
+</script>
+
   <script>
       // Mobile menu toggle
       const mobileToggle = document.getElementById('mobile-toggle');
@@ -1608,28 +1700,20 @@ body {
       
       // Preview uploaded attachment
       document.getElementById('attachment').addEventListener('change', function(e) {
+          const previewContainer = document.getElementById('attachment-preview');
+          const previewImg = previewContainer.querySelector('img');
+          
           if (this.files && this.files[0]) {
               const reader = new FileReader();
               
               reader.onload = function(e) {
-                  const previewContainer = document.querySelector('.attachment-upload-form .signature-preview');
-                  
-                  if (!previewContainer) {
-                      const newPreview = document.createElement('div');
-                      newPreview.className = 'signature-preview';
-                      newPreview.innerHTML = `
-                          <p>Preview:</p>
-                          <img src="${e.target.result}" alt="Attachment Preview">
-                      `;
-                      document.querySelector('.attachment-upload-form .form-group').after(newPreview);
-                  } else {
-                      const img = previewContainer.querySelector('img');
-                      previewContainer.querySelector('p').textContent = 'Preview:';
-                      img.src = e.target.result;
-                  }
+                  previewImg.src = e.target.result;
+                  previewContainer.style.display = 'block';
               }
               
               reader.readAsDataURL(this.files[0]);
+          } else {
+              previewContainer.style.display = 'none';
           }
       });
   </script>
