@@ -2,7 +2,13 @@
 include '../config/db.php';
 session_start();
 
+// Enhanced session debugging
+error_log('=== Session Debug ===');
+error_log('Session ID: ' . session_id());
 error_log('Session contents: ' . print_r($_SESSION, true));
+error_log('Session user_id: ' . (isset($_SESSION['user_id']) ? $_SESSION['user_id'] : 'not set'));
+error_log('Session user: ' . (isset($_SESSION['user']) ? print_r($_SESSION['user'], true) : 'not set'));
+error_log('===================');
 
 // to debug the upload process
 if (isset($_POST['upload_attachment'])) {
@@ -12,7 +18,6 @@ if (isset($_POST['upload_attachment'])) {
     error_log('User ID: ' . (isset($_SESSION['user_id']) ? $_SESSION['user_id'] : 
               (isset($_SESSION['user']['id']) ? $_SESSION['user']['id'] : 'Not found')));
 }
-
 
 // Debug file uploads
 if (isset($_FILES) && !empty($_FILES)) {
@@ -24,9 +29,10 @@ if (isset($_POST) && !empty($_POST)) {
     error_log('POST data: ' . print_r($_POST, true));
 }
 
-if (!isset($_SESSION['user'])) {
-  header("Location: ../auth/login.php");
-  exit();
+// Check if user is logged in - handle both session structures
+if (!isset($_SESSION['user']) && !isset($_SESSION['user_id'])) {
+    header("Location: ../auth/login.php");
+    exit();
 }
 
 // Check if request ID is provided
