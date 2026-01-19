@@ -18,8 +18,9 @@ $clients_result = mysqli_query($conn, "SELECT * FROM clients WHERE is_deleted = 
 
 // Get Malaysian states for dropdown
 $states = [
-    'Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan', 
-    'Pahang', 'Penang', 'Perak', 'Perlis', 'Sabah', 'Sarawak', 'Selangor', 'Terengganu'
+    'Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan',
+    'Pahang', 'Penang', 'Perak', 'Perlis', 'Sabah', 'Sarawak', 'Selangor', 'Terengganu', 'Kuala Lumpur',
+    'Putrajaya','Labuan'
 ];
 
 // process form submission
@@ -52,7 +53,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $starting_number = 30; // Starting number for Kaysix
     } else {
         $company_prefix = 'KSL';
-        $starting_number = 89; // Starting number for Kyrol
+        $starting_number = 107; // Starting number for Kyrol
     }
     
     // Instead of using a complex SQL query, let's use a simpler approach
@@ -117,7 +118,7 @@ $year = date('Y');
 
 // Calculate next CSR number for Kyrol
 $kyrol_prefix = "KSL";
-$kyrol_starting_number = 89;
+$kyrol_starting_number = 107;
 $kyrol_max_number = $kyrol_starting_number - 1;
 
 $kyrol_csr_query = mysqli_query($conn, "SELECT csr_no FROM csr_requests 
@@ -140,7 +141,7 @@ $kyrol_preview = "$kyrol_prefix/$year/CSR/$kyrol_formatted_number";
 
 // Calculate next CSR number for Kaysix
 $kaysix_prefix = "K6X";
-$kaysix_starting_number = 30;
+$kaysix_starting_number = 40;
 $kaysix_max_number = $kaysix_starting_number - 1;
 
 $kaysix_csr_query = mysqli_query($conn, "SELECT csr_no FROM csr_requests 
@@ -1017,10 +1018,6 @@ $default_preview = ($_SESSION['selected_company'] == 'kaysix') ? $kaysix_preview
                                     <input type="text" id="designation" name="designation" class="form-control" required>
                                 </div>
                             </div>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Signature</label>
-                            <p class="text-muted" style="color: var(--gray-500); font-size: 0.875rem;">Signature will be collected on the printed form.</p>
                         </div>
                     </div>
                     

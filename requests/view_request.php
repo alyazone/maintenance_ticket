@@ -11,10 +11,10 @@ if (!isset($_SESSION['user'])) {
 include '../config/db.php';
 
 // Get user email
-$user_email = $_SESSION['user'];
+$user_email = isset($_SESSION['user']['email']) ? $_SESSION['user']['email'] : '';
 $user_query = mysqli_query($conn, "SELECT role FROM users WHERE email='$user_email'");
 $user = mysqli_fetch_assoc($user_query);
-$user_role = $user['role'];
+$user_role = isset($user['role']) ? $user['role'] : '';
 
 // Process delete request
 $success_message = "";

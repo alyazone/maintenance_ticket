@@ -1100,7 +1100,7 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients WHERE is_deleted = 0
                 <div class="nav-section">Management</div>
                 <ul class="nav-list">
                     <li class="nav-item">
-                        <a href="../client/manage_client.php" class="nav-link active">
+                        <a href="/client/manage_client.php" class="nav-link active">
                             <i class="fas fa-users"></i>
                             <span>Manage Clients</span>
                         </a>

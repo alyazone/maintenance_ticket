@@ -11,7 +11,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $result = mysqli_query($conn, "SELECT * FROM users WHERE email='$email'");
     if ($row = mysqli_fetch_assoc($result)) {
         if (password_verify($password, $row['password'])) {
-            $_SESSION['user'] = $row['email'];
+            $_SESSION['user'] = $row;
+            $_SESSION['user_id'] = $row['id'];
             $_SESSION['role'] = $row['role'];
             $_SESSION['name'] = $row['name'];
             header("Location: ../index.php");

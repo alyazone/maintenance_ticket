@@ -7,7 +7,7 @@ if (!isset($_SESSION['user'])) {
 
 // Check if user is admin
 include '../config/db.php';
-$user_email = $_SESSION['user'];
+$user_email = $_SESSION['user']['email'];
 $user_query = mysqli_query($conn, "SELECT * FROM users WHERE email='$user_email'");
 $user = mysqli_fetch_assoc($user_query);
 

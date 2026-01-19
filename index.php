@@ -22,10 +22,10 @@ if (isset($_POST['change_company'])) {
 include 'config/db.php';
 
 // Get user information
-$user_email = $_SESSION['user'];
+$user_email = $_SESSION['user']['email'];
 $user_query = mysqli_query($conn, "SELECT * FROM users WHERE email='$user_email'");
 $user = mysqli_fetch_assoc($user_query);
-$user_role = $user['role'];
+$user_role = $_SESSION['role'];
 
 // Get maintenance request statistics
 $maintenance_query = mysqli_query($conn, "SELECT COUNT(*) as count FROM requests");
@@ -704,13 +704,13 @@ $recent_requests_query = mysqli_query($conn, "
                 <div class="nav-section">Management</div>
                 <ul class="nav-list">
                     <li class="nav-item">
-                        <a href="../client/manage_client.php" class="nav-link">
+                        <a href="client/manage_client.php" class="nav-link">
                             <i class="fas fa-users"></i>
                             <span>Manage Clients</span>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="../admin/manage_users.php" class="nav-link">
+                        <a href="admin/manage_users.php" class="nav-link">
                             <i class="fas fa-user-cog"></i>
                             <span>Manage Users</span>
                         </a>
