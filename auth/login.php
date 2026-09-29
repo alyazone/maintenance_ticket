@@ -11,7 +11,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $result = mysqli_query($conn, "SELECT * FROM users WHERE email='$email'");
     if ($row = mysqli_fetch_assoc($result)) {
         if (password_verify($password, $row['password'])) {
-            $_SESSION['user'] = $row['email'];
+            $_SESSION['user'] = $row;
+            $_SESSION['user_id'] = $row['id'];
             $_SESSION['role'] = $row['role'];
             $_SESSION['name'] = $row['name'];
             header("Location: ../index.php");
@@ -301,12 +302,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <div class="login-container">
         <div class="welcome-panel">
             <div class="logo">
-                <i class="fas fa-tools"></i>
-                <span>KYROL Maintenance</span>
+                <i class="fa-solid fa-globe"></i>
+                <span>KYROL Portal</span>
             </div>
             <div class="welcome-content">
                 <h1 class="welcome-title">Welcome Back!</h1>
-                <p class="welcome-text">Log in to access the maintenance request system and manage your service requests efficiently.</p>
+                <p class="welcome-text">Log in to access the portal management system and manage your service requests efficiently.</p>
                 <ul class="feature-list">
                     <li class="feature-item">
                         <div class="feature-icon">
@@ -372,7 +373,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             </form>
             
             <div class="login-footer">
-                <p>Don't have an account? Please contact the administrator to register.</p>
+                <p>Don't have an account? Please contact the administrator to register. <a href="/track.php">Website Tracker</a></p>
             </div>
         </div>
     </div>

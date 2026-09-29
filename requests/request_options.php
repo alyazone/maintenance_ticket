@@ -378,8 +378,8 @@ if (!isset($_SESSION['user'])) {
         <div class="sidebar" id="sidebar">
             <div class="sidebar-header">
                 <div class="logo">
-                    <i class="fas fa-tools"></i>
-                    <span>KYROL Maintenance</span>
+                    <i class="fa-solid fa-globe"></i>
+                    <span>KYROL Portal</span>
                 </div>
             </div>
             
@@ -402,6 +402,12 @@ if (!isset($_SESSION['user'])) {
                         <a href="view_request.php" class="nav-link">
                             <i class="fas fa-clipboard-list"></i>
                             <span>View Requests</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="view_av.php" class="nav-link">
+                           <i class="fas fa-certificate"></i>
+                            <span>Create AV Licenses</span>
                         </a>
                     </li>
                 </ul>

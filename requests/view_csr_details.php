@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 include '../config/db.php';
 session_start();
 
@@ -30,7 +30,26 @@ if (isset($_POST) && !empty($_POST)) {
 }
 
 // Check if user is logged in - handle both session structures
-if (!isset($_SESSION['user']) && !isset($_SESSION['user_id'])) {
+if (!isset($_SESSION['user_id']) && (!isset($_SESSION['user']) || !isset($_SESSION['user']['id']))) {
+    error_log('User not logged in. Session contents: ' . print_r($_SESSION, true));
+    header("Location: ../auth/login.php");
+    exit();
+}
+
+// Store user ID in a consistent way
+$current_user_id = null;
+if (isset($_SESSION['user_id'])) {
+    $current_user_id = $_SESSION['user_id'];
+    error_log('User ID found in $_SESSION[user_id]: ' . $current_user_id);
+} elseif (isset($_SESSION['user']['id'])) {
+    $current_user_id = $_SESSION['user']['id'];
+    error_log('User ID found in $_SESSION[user][id]: ' . $current_user_id);
+    // Also set it in the standard location for consistency
+    $_SESSION['user_id'] = $current_user_id;
+}
+
+if (!$current_user_id) {
+    error_log('No user ID found in session. Session contents: ' . print_r($_SESSION, true));
     header("Location: ../auth/login.php");
     exit();
 }
@@ -140,7 +159,7 @@ if (isset($_POST['upload_engineer_signature'])) {
                   // Update existing record
                   $update_query = "UPDATE signature_uploads SET signature_file = '$new_filename' WHERE csr_id = $request_id AND signature_type = 'engineer'";
                   if (mysqli_query($conn, $update_query)) {
-                      $message = "Engineer signature updated successfully.";
+                      //$message = "Engineer signature updated successfully.";
                   } else {
                       $error = "Error updating signature: " . mysqli_error($conn);
                   }
@@ -148,7 +167,7 @@ if (isset($_POST['upload_engineer_signature'])) {
                   // Insert new record
                   $insert_query = "INSERT INTO signature_uploads (csr_id, signature_type, signature_file) VALUES ($request_id, 'engineer', '$new_filename')";
                   if (mysqli_query($conn, $insert_query)) {
-                      $message = "Engineer signature uploaded successfully.";
+                      //$message = "Engineer signature uploaded successfully.";
                   } else {
                       $error = "Error saving signature: " . mysqli_error($conn);
                   }
@@ -219,17 +238,10 @@ if (isset($_POST['upload_customer_signature'])) {
 // Handle attachment upload
 if (isset($_POST['upload_attachment'])) {
     error_log('Upload attachment form submitted');
+    error_log('Current user ID: ' . $current_user_id);
     
-    // Check if user is logged in - handle both session structures
-    $user_id = null;
-    if (isset($_SESSION['user_id'])) {
-        $user_id = $_SESSION['user_id'];
-    } elseif (isset($_SESSION['user']['id'])) {
-        $user_id = $_SESSION['user']['id'];
-    }
-    
-    if (!$user_id) {
-        error_log('No user ID in session');
+    if (!$current_user_id) {
+        error_log('No user ID available for upload. Session contents: ' . print_r($_SESSION, true));
         $error = "You must be logged in to upload attachments";
     } else {
         if (isset($_FILES['attachment']) && $_FILES['attachment']['error'] == 0) {
@@ -264,10 +276,10 @@ if (isset($_POST['upload_attachment'])) {
                         $unique_file_name = mysqli_real_escape_string($conn, $unique_file_name);
                         
                         $insert_query = "INSERT INTO csr_attachments (csr_id, file_name, file_path, uploaded_by) 
-                                       VALUES ($csr_id, '$file_name', '$unique_file_name', $user_id)";
+                                       VALUES ($csr_id, '$file_name', '$unique_file_name', $current_user_id)";
                         
                         if (mysqli_query($conn, $insert_query)) {
-                            $message = "Attachment uploaded successfully";
+                            //$message = "Attachment uploaded successfully";
                             // Refresh the attachments list
                             $attachments_query = "SELECT a.*, u.name as uploader_name 
                                                 FROM csr_attachments a 
@@ -297,6 +309,41 @@ if (isset($_POST['upload_attachment'])) {
             }
         } else {
             $error = "Please select a valid file to upload";
+        }
+    }
+}
+
+// Handle attachment deletion
+if (isset($_POST['delete_attachment']) && isset($_POST['attachment_id'])) {
+    $attachment_id = intval($_POST['attachment_id']);
+    // Get the file path
+    $get_query = "SELECT file_path FROM csr_attachments WHERE id = $attachment_id AND csr_id = $csr_id";
+    $get_result = mysqli_query($conn, $get_query);
+    if ($get_result && mysqli_num_rows($get_result) > 0) {
+        $row = mysqli_fetch_assoc($get_result);
+        $file_path = $row['file_path'];
+        $full_path = '../uploads/csr_attachments/' . $file_path;
+        // Delete file from server
+        if (file_exists($full_path)) {
+            unlink($full_path);
+        }
+        // Delete from database
+        $delete_query = "DELETE FROM csr_attachments WHERE id = $attachment_id AND csr_id = $csr_id";
+        if (mysqli_query($conn, $delete_query)) {
+            //$message = "Attachment deleted successfully.";
+        } else {
+            $error = "Failed to delete attachment from database.";
+        }
+    } else {
+        $error = "Attachment not found.";
+    }
+    // Refresh attachments list
+    $attachments_query = "SELECT a.*, u.name as uploader_name FROM csr_attachments a JOIN users u ON a.uploaded_by = u.id WHERE a.csr_id = $request_id ORDER BY a.uploaded_at DESC";
+    $attachments_result = mysqli_query($conn, $attachments_query);
+    $attachments = [];
+    if ($attachments_result && mysqli_num_rows($attachments_result) > 0) {
+        while ($attachment = mysqli_fetch_assoc($attachments_result)) {
+            $attachments[] = $attachment;
         }
     }
 }
@@ -418,7 +465,7 @@ $logoPath = "../assets/" . $logoFile;
   /* CSR PDF Colors */
   --csr-primary: #1a56db;
   --csr-header-bg: #2c3e50;
-  --csr-section-bg: #e2e8f0;
+  --csr-section-bg: #2c3e50;
   --csr-section-border: #94a3b8;
   --csr-table-header: #f1f5f9;
   --csr-table-border: #cbd5e1;
@@ -753,12 +800,13 @@ body {
   text-align: center;
   margin-bottom: 0;
   border: 1px solid var(--csr-section-border);
-  color: var(--csr-header-bg);
+  color: white;
   font-size: 15px;
   letter-spacing: 0.5px;
 }
 
 .csr-table {
+  table-layout: fixed
   width: 100%;
   border-collapse: collapse;
   margin-bottom: 20px;
@@ -772,6 +820,11 @@ body {
 }
 
 .csr-table th {
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hypens: auto;
+  vertical-align: top;
+  padding: 10px 8px;
   background-color: var(--csr-table-header);
   font-weight: bold;
   text-align: left;
@@ -1095,6 +1148,28 @@ body {
     display: none !important;
   }
   
+  /* Ensure PDF content is always visible */
+  .csr-pdf {
+    display: block !important;
+  }
+  
+  .csr-pdf .csr-first-page,
+  .csr-pdf .csr-second-page {
+    display: block !important;
+  }
+  
+  .csr-pdf .csr-section-title {
+    display: block !important;
+  }
+  
+  .csr-pdf .csr-table {
+    display: table !important;
+  }
+  
+  .csr-pdf .customer-feedback-table {
+    display: table !important;
+  }
+  
   .main-content {
     margin: 0 !important;
     padding: 0 !important;
@@ -1112,6 +1187,76 @@ body {
     max-width: 100% !important;
     border: none !important;
     font-family: 'Arial', sans-serif !important;
+    display: block !important;
+  }
+  
+  /* First page content container */
+  .csr-first-page {
+    display: block !important;
+    page-break-after: always !important;
+    margin-bottom: 20px !important;
+  }
+  
+  /* Second page content container */
+  .csr-second-page {
+    margin-top: 30px !important;
+    display: block !important;
+    page-break-before: always !important;
+  }
+  
+  /* Compact layout for print */
+  .csr-info-grid {
+    gap: 8px !important;
+    margin-bottom: 12px !important;
+  }
+  
+  .csr-info-item {
+    margin-bottom: 3px !important;
+  }
+  
+  .csr-info-label {
+    font-size: 11px !important;
+    margin-bottom: 2px !important;
+  }
+  
+  .csr-info-value {
+    font-size: 12px !important;
+    padding: 2px 0 !important;
+  }
+  
+  .csr-section-title {
+    padding: 6px !important;
+    margin-bottom: 0 !important;
+    font-size: 13px !important;
+  }
+  
+  .csr-table {
+    margin-bottom: 12px !important;
+  }
+  
+  /* Reduce spacing for attachments section */
+  .attachments-section-wrapper .csr-table {
+    margin-bottom: 8px !important;
+  }
+  
+  .attachments-section-wrapper .csr-section-title {
+    margin-bottom: 3px !important;
+  }
+  
+  .csr-table th, .csr-table td {
+    padding: 6px 8px !important;
+    font-size: 11px !important;
+  }
+  
+  /* Ensure proper page breaks */
+  .csr-table {
+    page-break-inside: avoid !important;
+  }
+  
+  /* Force page break before customer feedback */
+  .page-break {
+    page-break-before: always !important;
+    page-break-after: avoid !important;
   }
   
   /* Ensure colors print properly */
@@ -1143,6 +1288,75 @@ body {
   /* Force page break before customer feedback section */
   .page-break {
     page-break-before: always !important;
+    margin-top: 20px !important;
+  }
+  
+  /* Ensure customer feedback section has proper spacing */
+  .customer-feedback-table {
+    margin-top: 10px !important;
+  }
+  
+  /* Keep attachments section together */
+  .attachments-header {
+    page-break-after: avoid !important;
+    margin-bottom: 5px !important;
+  }
+  
+  /* Ensure attachments table stays with its header */
+  .csr-table:has(th:contains("File")) {
+    page-break-inside: avoid !important;
+    page-break-before: avoid !important;
+  }
+  
+  /* Alternative approach for attachments table */
+  .csr-table:last-of-type {
+    page-break-inside: avoid !important;
+    page-break-before: avoid !important;
+  }
+  
+  /* Keep attachments section wrapper together */
+  .attachments-section-wrapper {
+    page-break-inside: avoid !important;
+    page-break-before: auto !important;
+    page-break-after: auto !important;
+  }
+  
+  /* Professional layout for long content */
+  .csr-table td {
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    hyphens: auto !important;
+    vertical-align: top !important;
+    padding: 10px 8px !important
+    line-height: 1.3 !important;
+    font-size: 12px !important;
+    word-wrap: break-word !important;
+    hyphens: auto !important;
+  }
+  
+  /* Special handling for long content */
+  .csr-table td.long-content {
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+    max-height: none !important;
+  }
+  
+  /* Optimize table layout for print */
+  .csr-table {
+    table-layout: fixed !important;
+    width: 100% !important;
+  }
+  
+  .csr-table th {
+    width: 20% !important;
+    vertical-align: top !important;
+    padding-top: 10px !important;
+  }
+  
+  .csr-table td {
+    width: 80% !important;
+    vertical-align: top !important;
+    padding-top: 10px !important;
   }
   
   /* Ensure images display properly */
@@ -1183,6 +1397,206 @@ body {
   object-fit: contain;
   page-break-inside: avoid !important;
 }
+
+/* --- ENHANCED CSR FIRST PAGE STYLES --- */
+.enhanced-csr-first-page {
+  background: #f8fafc;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+  padding: 32px 32px 24px 32px;
+  margin-bottom: 32px;
+  border: 1.5px solid #e2e8f0;
+}
+.enhanced-csr-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.enhanced-csr-logo {
+  height: 55px;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  background: #fff;
+  padding: 4px 8px;
+}
+.csr-header-center {
+  text-align: right;
+}
+.enhanced-csr-number {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--csr-primary);
+  margin-bottom: 2px;
+}
+.enhanced-csr-date {
+  font-size: 1rem;
+  color: var(--gray-500);
+}
+.csr-header-divider {
+  border-bottom: 2px solid #e2e8f0;
+  margin: 12px 0 18px 0;
+}
+.enhanced-csr-title-bar {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  background: var(--csr-header-bg);
+  color: #fff;
+  border-radius: 6px;
+  padding: 18px 0 8px 0;
+  margin-bottom: 18px;
+  box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+  position: relative;
+}
+.csr-title-sub {
+  font-size: 1rem;
+  font-weight: 400;
+  color: #dbeafe;
+  margin-top: 4px;
+  letter-spacing: 0.5px;
+}
+.enhanced-csr-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 18px 24px;
+  background: #f1f5f9;
+  border-radius: 8px;
+  padding: 18px 18px 8px 18px;
+  margin-bottom: 24px;
+  border: 1px solid #cbd5e1;
+}
+.csr-info-block {
+  margin-bottom: 8px;
+}
+.csr-info-label {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--csr-header-bg);
+  margin-bottom: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.csr-info-value {
+  font-size: 1.08rem;
+  color: var(--gray-800);
+  font-weight: 500;
+  background: #fff;
+  border-radius: 4px;
+  padding: 4px 8px;
+  min-height: 24px;
+}
+.enhanced-csr-section-title {
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--csr-header-bg);
+  background: #e0e7ef;
+  border-radius: 6px;
+  padding: 10px 0 10px 12px;
+  margin: 18px 0 0 0;
+  border: 1px solid #cbd5e1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.enhanced-csr-table {
+  background: #fff;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 18px;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+}
+.enhanced-csr-table th {
+  background: #f1f5f9;
+  color: var(--csr-header-bg);
+  font-weight: 700;
+  font-size: 1rem;
+  padding: 10px 12px;
+  border-right: 1px solid #e5e7eb;
+}
+.enhanced-csr-table td {
+  font-size: 1.05rem;
+  color: var(--gray-800);
+  padding: 10px 12px;
+  background: #fff;
+}
+.enhanced-csr-row {
+  background: #f9fafb;
+}
+.enhanced-csr-row-alt {
+  background: #f1f5f9;
+}
+.csr-badge {
+  display: inline-block;
+  padding: 4px 16px;
+  border-radius: 16px;
+  font-weight: 700;
+  font-size: 1rem;
+  color: #fff;
+  margin-right: 6px;
+  letter-spacing: 1px;
+}
+.badge-yes {
+  background: #10b981;
+}
+.badge-no {
+  background: #ef4444;
+}
+.enhanced-csr-remark {
+  background: #fef9c3;
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-size: 1.01rem;
+  color: #92400e;
+}
+.enhanced-csr-signature-box {
+  border: 2px dashed #60a5fa;
+  background: #e0f2fe;
+  border-radius: 8px;
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.no-signature-placeholder {
+  color: #9ca3af;
+  font-size: 0.98rem;
+  font-style: italic;
+}
+.enhanced-csr-engineer-name {
+  font-weight: 700;
+  color: #1d4ed8;
+  font-size: 1.08rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.enhanced-csr-engineer-designation {
+  font-weight: 500;
+  color: #334155;
+  font-size: 1.01rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+@media print {
+  .enhanced-csr-first-page {
+    box-shadow: none !important;
+    border: none !important;
+    background: #fff !important;
+    padding: 0 !important;
+    margin-bottom: 0 !important;
+  }
+  .enhanced-csr-header, .csr-header-divider, .enhanced-csr-title-bar, .enhanced-csr-info-grid, .enhanced-csr-section-title, .enhanced-csr-table {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+}
   </style>
 </head>
 <body>
@@ -1190,9 +1604,9 @@ body {
       <div class="sidebar" id="sidebar">
           <div class="sidebar-header">
               <div class="logo">
-                  <i class="fas fa-tools"></i>
-                  <span>KYROL Maintenance</span>
-              </div>
+                    <i class="fa-solid fa-globe"></i>
+                    <span>KYROL Portal</span>
+                </div>
           </div>
           
           <div class="nav-menu">
@@ -1216,25 +1630,31 @@ body {
                           <span>View Requests</span>
                       </a>
                   </li>
+                  <li class="nav-item">
+                        <a href="view_av.php" class="nav-link">
+                           <i class="fas fa-certificate"></i>
+                            <span>Create AV Licenses</span>
+                        </a>
+                    </li>
               </ul>
               
-              <div class="nav-section">Management</div>
-              <ul class="nav-list">
-                  <li class="nav-item">
-                      <a href="../client/manage_client.php" class="nav-link">
-                          <i class="fas fa-users"></i>
-                          <span>Manage Clients</span>
-                      </a>
-                  </li>
-                  <?php if ($_SESSION['role'] == 'admin'): ?>
-                  <li class="nav-item">
-                      <a href="../reports/index.php" class="nav-link">
-                          <i class="fas fa-chart-bar"></i>
-                          <span>Reports</span>
-                      </a>
-                  </li>
-                  <?php endif; ?>
-              </ul>
+              <?php if ($_SESSION['role'] == 'admin'): ?>
+                <div class="nav-section">Management</div>
+                <ul class="nav-list">
+                    <li class="nav-item">
+                        <a href="../client/manage_client.php" class="nav-link">
+                            <i class="fas fa-users"></i>
+                            <span>Manage Clients</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="../admin/manage_users.php" class="nav-link">
+                            <i class="fas fa-user-cog"></i>
+                            <span>Manage Users</span>
+                        </a>
+                    </li>
+                </ul>
+              <?php endif; ?>
               
               <div class="nav-section">Account</div>
               <ul class="nav-list">
@@ -1281,174 +1701,164 @@ body {
               
               <!-- PDF View (This will be shown when printing) -->
               <div class="csr-pdf">
-                  <div class="csr-header">
-                      <img src="<?php echo $logoPath; ?>" alt="<?php echo ($csr['company'] == 'kaysix') ? 'Kaysix' : 'Kyrol'; ?> Logo" class="csr-logo">
-                      <div class="csr-number"><?php echo $csr['csr_no']; ?></div>
+                  <!-- First Page -->
+                  <div class="csr-first-page">
+                      <div class="csr-header" style="margin-bottom: 10px;">
+                          <img src="<?php echo $logoPath; ?>" alt="<?php echo ($csr['company'] == 'kaysix') ? 'Kaysix' : 'Kyrol'; ?> Logo" class="csr-logo">
+                          <div class="csr-number" style="text-align: right; font-size: 1.1rem; font-weight: 600; padding-left: 20px; min-width: 120px;"><?php echo $csr['csr_no']; ?></div>
+                      </div>
+                      <div class="csr-title-bar" style="margin-bottom: 18px;">CUSTOMER SERVICE REPORT</div>
+                      <div class="csr-info-grid" style="margin-bottom: 18px;">
+                          <div class="csr-info-item">
+                              <div class="csr-info-label">CSR No.:</div>
+                              <div class="csr-info-value"><?php echo $csr['csr_no']; ?></div>
+                          </div>
+                          <div class="csr-info-item">
+                              <div class="csr-info-label">Date:</div>
+                              <div class="csr-info-value"><?php echo date('d/m/Y', strtotime($csr['date'])); ?></div>
+                          </div>
+                          <div class="csr-info-item" style="grid-column: 3 / span 2;">
+                              <div class="csr-info-label">Address:</div>
+                              <div class="csr-info-value"><?php echo strtoupper($address); ?></div>
+                          </div>
+                          <div class="csr-info-item" style="grid-column: 1 / span 2;">
+                              <div class="csr-info-label">Client Name:</div>
+                              <div class="csr-info-value"><?php echo strtoupper($csr['client_name']); ?></div>
+                          </div>
+                          <div class="csr-info-item">
+                              <div class="csr-info-label">City:</div>
+                              <div class="csr-info-value"><?php echo strtoupper($city); ?></div>
+                          </div>
+                          <div class="csr-info-item">
+                              <div class="csr-info-label">Postcode:</div>
+                              <div class="csr-info-value"><?php echo $postcode; ?></div>
+                          </div>
+                          <div class="csr-info-item">
+                              <div class="csr-info-label">State:</div>
+                              <div class="csr-info-value"><?php echo strtoupper($state); ?></div>
+                          </div>
+                          <div class="csr-info-item" style="grid-column: 3 / span 2;">
+                              <div class="csr-info-label">Status of Call:</div>
+                              <div class="csr-info-value"><?php echo strtoupper($csr['status_of_call']); ?></div>
+                          </div>
+                          <div class="csr-info-item" style="grid-column: 1 / span 2;">
+                              <div class="csr-info-label">Instruction From:</div>
+                              <div class="csr-info-value"><?php echo strtoupper($csr['instruction_from']); ?></div>
+                          </div>
+                      </div>
+                      <div class="csr-section-title" style="margin-bottom: 0;">Service Details</div>
+                      <table class="csr-table" style="margin-bottom: 18px;">
+                          <tr>
+                              <th width="20%">Service Rendered:</th>
+                              <td class="<?php echo (strlen($csr['service_rendered']) > 150) ? 'long-content' : ''; ?>"><?php echo nl2br($csr['service_rendered']); ?></td>
+                          </tr>
+                          <tr>
+                              <th>Engineer Remarks:</th>
+                              <td class="<?php echo (strlen($csr['engineer_remarks']) > 200) ? 'long-content' : ''; ?>"><?php echo nl2br($csr['engineer_remarks']); ?></td>
+                          </tr>
+                      </table>
+                      <div class="csr-section-title" style="margin-bottom: 0;">Status after Service</div>
+                      <table class="csr-table" style="margin-bottom: 18px;">
+                          <tr>
+                              <th width="20%">Completed:</th>
+                              <td>
+                                  <span class="csr-checkbox <?php echo ($csr['completed'] == 'Yes') ? 'checked' : ''; ?>"></span> YES
+                                  <span class="csr-checkbox <?php echo ($csr['completed'] == 'No') ? 'checked' : ''; ?>" style="margin-left: 20px;"></span> NO
+                              </td>
+                          </tr>
+                          <?php if (!empty($csr['service_completed'])): ?>
+                          <tr>
+                              <th>Remark:</th>
+                              <td class="<?php echo (strlen($csr['service_completed']) > 100) ? 'long-content' : ''; ?>">
+                                  <strong>Service completed:</strong> <?php echo $csr['service_completed']; ?>
+                              </td>
+                          </tr>
+                          <?php endif; ?>
+                      </table>
+                      <table class="csr-table">
+                          <tr>
+                              <th width="20%">Start of Service:</th>
+                              <td width="30%"><?php echo date('d/m/Y H:i', strtotime($csr['start_service'])); ?></td>
+                              <th width="20%">End of Service:</th>
+                              <td width="30%"><?php echo date('d/m/Y H:i', strtotime($csr['end_service'])); ?></td>
+                          </tr>
+                          <tr>
+                              <th style="width: 20%; vertical-align: top;">Name:</th>
+                              <td style="width: 30%;"><?php echo $csr['name']; ?></td>
+                              <th style="width: 20%; vertical-align: top;" rowspan="2">Signature:</th>
+                              <td style="width: 30%;" rowspan="2" class="csr-signature-box">
+                                  <?php if (!empty($engineer_signature)): ?>
+                                  <img src="../uploads/signatures/<?php echo $engineer_signature; ?>" alt="Engineer Signature" class="signature-image">
+                                  <?php endif; ?>
+                              </td>
+                          </tr>
+                          <tr>
+                              <th style="width: 20%; vertical-align: top;">Designation:</th>
+                              <td style="width: 30%;"><?php echo $csr['designation']; ?></td>
+                          </tr>
+                      </table>
                   </div>
                   
-                  <div class="csr-title-bar">
-                      CUSTOMER SERVICE REPORT
+                  <!-- Second Page -->
+                  <div class="csr-second-page">
+                      <div class="csr-section-title">Customer Feedback</div>
+                      <table class="csr-table customer-feedback-table">
+                          <tr>
+                              <th width="15%">Name:</th>
+                              <td width="35%"><?php echo isset($customer_feedback['name']) ? htmlspecialchars($customer_feedback['name']) : ''; ?></td>
+                              <th width="15%" rowspan="2">Signature:</th>
+                              <td width="35%" rowspan="2" class="customer-feedback-signature csr-signature-box">
+                                  <?php if (!empty($customer_signature)): ?>
+                                  <img src="../uploads/signatures/<?php echo $customer_signature; ?>" alt="Customer Signature" class="signature-image">
+                                  <?php endif; ?>
+                              </td>
+                          </tr>
+                          <tr>
+                              <th>Position:</th>
+                              <td><?php echo isset($customer_feedback['position']) ? htmlspecialchars($customer_feedback['position']) : ''; ?></td>
+                          </tr>
+                          <tr>
+                              <th>Phone/Fax:</th>
+                              <td><?php echo isset($customer_feedback['phone']) ? htmlspecialchars($customer_feedback['phone']) : ''; ?></td>
+                              <th>Email:</th>
+                              <td><?php echo isset($customer_feedback['email']) ? htmlspecialchars($customer_feedback['email']) : ''; ?></td>
+                          </tr>
+                      </table>
+                      
+                      <!-- Attachments Section in the PDF view -->
+                      <div class="attachments-section-wrapper" style="page-break-inside: avoid;">
+                          <div class="csr-section-title attachments-header" style="page-break-after: avoid; margin-bottom: 5px;">Attachments</div>
+                          
+                          <table class="csr-table" style="page-break-inside: avoid;">
+                          <?php if (count($attachments) > 0): ?>
+                          <tr>
+                              <th width="50%">File</th>
+                              <th width="25%">Uploaded By</th>
+                              <th width="25%">Date</th>
+                          </tr>
+                          <?php foreach ($attachments as $attachment): ?>
+                          <tr>
+                              <td>
+                                  <div style="display: flex; flex-direction: column; align-items: center;">
+                                      <img src="../uploads/csr_attachments/<?php echo htmlspecialchars($attachment['file_path']); ?>" 
+                                          alt="<?php echo htmlspecialchars($attachment['file_name']); ?>" 
+                                          class="attachment-image"
+                                          style="max-width: 150px; max-height: 100px; margin-bottom: 5px;">
+                                      <small><?php echo htmlspecialchars($attachment['file_name']); ?></small>
+                                  </div>
+                              </td>
+                              <td><?php echo htmlspecialchars($attachment['uploader_name']); ?></td>
+                              <td><?php echo date('d/m/Y', strtotime($attachment['uploaded_at'])); ?></td>
+                          </tr>
+                          <?php endforeach; ?>
+                          <?php else: ?>
+                          <tr>
+                              <td colspan="3" style="text-align: center;">No attachments found</td>
+                          </tr>
+                          <?php endif; ?>
+                      </table>
+                      </div>
                   </div>
-                  
-                  <div class="csr-info-grid">
-                      <div class="csr-info-item">
-                          <div class="csr-info-label">CSR No.:</div>
-                          <div class="csr-info-value"><?php echo $csr['csr_no']; ?></div>
-                      </div>
-                      
-                      <div class="csr-info-item">
-                          <div class="csr-info-label">Date:</div>
-                          <div class="csr-info-value"><?php echo date('d/m/Y', strtotime($csr['date'])); ?></div>
-                      </div>
-                      
-                      <div class="csr-info-item" style="grid-column: 3 / span 2;">
-                          <div class="csr-info-label">Address:</div>
-                          <div class="csr-info-value"><?php echo strtoupper($address); ?></div>
-                      </div>
-                      
-                      <div class="csr-info-item" style="grid-column: 1 / span 2;">
-                          <div class="csr-info-label">Client Name:</div>
-                          <div class="csr-info-value"><?php echo strtoupper($csr['client_name']); ?></div>
-                      </div>
-                      
-                      <div class="csr-info-item">
-                          <div class="csr-info-label">City:</div>
-                          <div class="csr-info-value"><?php echo strtoupper($city); ?></div>
-                      </div>
-                      
-                      <div class="csr-info-item">
-                          <div class="csr-info-label">Postcode:</div>
-                          <div class="csr-info-value"><?php echo $postcode; ?></div>
-                      </div>
-                      
-                      <div class="csr-info-item">
-                          <div class="csr-info-label">State:</div>
-                          <div class="csr-info-value"><?php echo strtoupper($state); ?></div>
-                      </div>
-                      
-                      <div class="csr-info-item">
-                          <div class="csr-info-label">Status of Call:</div>
-                          <div class="csr-info-value"><?php echo strtoupper($csr['status_of_call']); ?></div>
-                      </div>
-                      
-                      <div class="csr-info-item" style="grid-column: 1 / span 2;">
-                          <div class="csr-info-label">Instruction From:</div>
-                          <div class="csr-info-value"><?php echo strtoupper($csr['instruction_from']); ?></div>
-                      </div>
-                  </div>
-                  
-                  <div class="csr-section-title">Service Details</div>
-                  
-                  <table class="csr-table">
-                      <tr>
-                          <th width="20%">Service Rendered:</th>
-                          <td><?php echo nl2br($csr['service_rendered']); ?></td>
-                      </tr>
-                      <tr>
-                          <th>Engineer Remarks:</th>
-                          <td><?php echo nl2br($csr['engineer_remarks']); ?></td>
-                      </tr>
-                  </table>
-                  
-                  <div class="csr-section-title">Status after Service</div>
-                  
-                  <table class="csr-table">
-                      <tr>
-                          <th width="20%">Completed:</th>
-                          <td>
-                              <span class="csr-checkbox <?php echo ($csr['completed'] == 'Yes') ? 'checked' : ''; ?>"></span> YES
-                              <span class="csr-checkbox <?php echo ($csr['completed'] == 'No') ? 'checked' : ''; ?>" style="margin-left: 20px;"></span> NO
-                          </td>
-                      </tr>
-                      <?php if (!empty($csr['service_completed'])): ?>
-                      <tr>
-                          <th>Remark:</th>
-                          <td>
-                              <strong>Service completed:</strong> <?php echo $csr['service_completed']; ?>
-                          </td>
-                      </tr>
-                      <?php endif; ?>
-                  </table>
-                  
-                  <table class="csr-table">
-                      <tr>
-                          <th width="20%">Start of Service:</th>
-                          <td width="30%"><?php echo date('d/m/Y H:i', strtotime($csr['start_service'])); ?></td>
-                          <th width="20%">End of Service:</th>
-                          <td width="30%"><?php echo date('d/m/Y H:i', strtotime($csr['end_service'])); ?></td>
-                      </tr>
-                      <tr>
-                          <th>Name:</th>
-                          <td><?php echo $csr['name']; ?></td>
-                          <th rowspan="2">Signature:</th>
-                          <td rowspan="2" class="csr-signature-box">
-                              <?php if (!empty($engineer_signature)): ?>
-                              <img src="../uploads/signatures/<?php echo $engineer_signature; ?>" alt="Engineer Signature" class="signature-image">
-                              <?php endif; ?>
-                          </td>
-                      </tr>
-                      <tr>
-                          <th>Designation:</th>
-                          <td><?php echo $csr['designation']; ?></td>
-                      </tr>
-                  </table>
-                  
-                  <div class="csr-section-title page-break">Customer Feedback</div>
-                  
-                  <table class="csr-table customer-feedback-table">
-                      <tr>
-                          <th width="15%">Name:</th>
-                          <td width="35%"><?php echo isset($customer_feedback['name']) ? htmlspecialchars($customer_feedback['name']) : ''; ?></td>
-                          <th width="15%" rowspan="2">Signature:</th>
-                          <td width="35%" rowspan="2" class="customer-feedback-signature csr-signature-box">
-                              <?php if (!empty($customer_signature)): ?>
-                              <img src="../uploads/signatures/<?php echo $customer_signature; ?>" alt="Customer Signature" class="signature-image">
-                              <?php endif; ?>
-                          </td>
-                      </tr>
-                      <tr>
-                          <th>Position:</th>
-                          <td><?php echo isset($customer_feedback['position']) ? htmlspecialchars($customer_feedback['position']) : ''; ?></td>
-                      </tr>
-                      <tr>
-                          <th>Phone/Fax:</th>
-                          <td><?php echo isset($customer_feedback['phone']) ? htmlspecialchars($customer_feedback['phone']) : ''; ?></td>
-                          <th>Email:</th>
-                          <td><?php echo isset($customer_feedback['email']) ? htmlspecialchars($customer_feedback['email']) : ''; ?></td>
-                      </tr>
-                  </table>
-                  
-                  <!-- Attachments Section in the PDF view -->
-                  <div class="csr-section-title">Attachments</div>
-
-                  <table class="csr-table">
-                      <?php if (count($attachments) > 0): ?>
-                      <tr>
-                          <th width="50%">File</th>
-                          <th width="25%">Uploaded By</th>
-                          <th width="25%">Date</th>
-                      </tr>
-                      <?php foreach ($attachments as $attachment): ?>
-                      <tr>
-                          <td>
-                              <div style="display: flex; flex-direction: column; align-items: center;">
-                                  <img src="../uploads/csr_attachments/<?php echo htmlspecialchars($attachment['file_path']); ?>" 
-                                      alt="<?php echo htmlspecialchars($attachment['file_name']); ?>" 
-                                      class="attachment-image"
-                                      style="max-width: 150px; max-height: 100px; margin-bottom: 5px;">
-                                  <small><?php echo htmlspecialchars($attachment['file_name']); ?></small>
-                              </div>
-                          </td>
-                          <td><?php echo htmlspecialchars($attachment['uploader_name']); ?></td>
-                          <td><?php echo date('d/m/Y', strtotime($attachment['uploaded_at'])); ?></td>
-                      </tr>
-                      <?php endforeach; ?>
-                      <?php else: ?>
-                      <tr>
-                          <td colspan="3" style="text-align: center;">No attachments found</td>
-                      </tr>
-                      <?php endif; ?>
-                  </table>
               </div>
               
               <!-- Signature Upload Section -->
@@ -1569,10 +1979,14 @@ body {
                           <div class="attachments-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; margin-top: 1rem;">
                               <?php foreach ($attachments as $attachment): ?>
                               <div class="attachment-card" style="background-color: var(--gray-50); border-radius: 0.375rem; padding: 1rem; border: 1px solid var(--gray-200);">
-                                  <div class="attachment-preview" style="margin-bottom: 0.75rem;">
+                                  <div class="attachment-preview" style="margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
                                       <img src="../uploads/csr_attachments/<?php echo htmlspecialchars($attachment['file_path']); ?>" 
                                           alt="<?php echo htmlspecialchars($attachment['file_name']); ?>" 
-                                          style="width: 100%; height: 150px; object-fit: cover; border-radius: 0.25rem;">
+                                          style="width: 100px; height: 100px; object-fit: cover; border-radius: 0.25rem;">
+                                      <form method="POST" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this attachment?');">
+                                          <input type="hidden" name="attachment_id" value="<?php echo $attachment['id']; ?>">
+                                          <button type="submit" name="delete_attachment" class="btn btn-danger btn-sm" style="margin-left: 0.5rem;"><i class="fas fa-trash"></i> Delete</button>
+                                      </form>
                                   </div>
                                   <div class="attachment-info">
                                       <div class="attachment-name" style="font-weight: 500; margin-bottom: 0.25rem;">
@@ -1615,6 +2029,9 @@ body {
   <script>
     // Additional script to help suppress browser headers/footers
     function printCSR() {
+        // Optimize layout before printing
+        optimizeLayoutForPrint();
+        
         const style = document.createElement('style');
         style.textContent = `
             @page {
@@ -1627,13 +2044,34 @@ body {
                     height: 297mm;
                 }
                 body {
-                    margin: 15mm;
+                    margin: 5mm;
                 }
             }
         `;
         document.head.appendChild(style);
         window.print();
         document.head.removeChild(style);
+    }
+    
+    // Function to optimize layout for print
+    function optimizeLayoutForPrint() {
+        const tables = document.querySelectorAll('.csr-table');
+        tables.forEach(table => {
+            const rows = table.querySelectorAll('tr');
+            rows.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                cells.forEach(cell => {
+                    const textLength = cell.textContent.length;
+                    if (textLength > 200) {
+                        cell.style.fontSize = '10px';
+                        cell.style.lineHeight = '1.2';
+                    } else if (textLength > 100) {
+                        cell.style.fontSize = '11px';
+                        cell.style.lineHeight = '1.25';
+                    }
+                });
+            });
+        });
     }
     
     // Replace the default print button click handler

@@ -7,7 +7,7 @@ if (!isset($_SESSION['user'])) {
 
 // Check if user is admin
 include '../config/db.php';
-$user_email = $_SESSION['user'];
+$user_email = $_SESSION['user']['email'];
 $user_query = mysqli_query($conn, "SELECT * FROM users WHERE email='$user_email'");
 $user = mysqli_fetch_assoc($user_query);
 
@@ -464,8 +464,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         <div class="sidebar" id="sidebar">
             <div class="sidebar-header">
                 <div class="logo">
-                    <i class="fas fa-tools"></i>
-                    <span>KYROL Maintenance</span>
+                    <i class="fa-solid fa-globe"></i>
+                    <span>KYROL Portal</span>
                 </div>
             </div>
             

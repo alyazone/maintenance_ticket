@@ -11,10 +11,10 @@ if (!isset($_SESSION['user'])) {
 include '../config/db.php';
 
 // Get user email
-$user_email = $_SESSION['user'];
+$user_email = isset($_SESSION['user']['email']) ? $_SESSION['user']['email'] : '';
 $user_query = mysqli_query($conn, "SELECT role FROM users WHERE email='$user_email'");
 $user = mysqli_fetch_assoc($user_query);
-$user_role = $user['role'];
+$user_role = isset($user['role']) ? $user['role'] : '';
 
 // Process delete request
 $success_message = "";
@@ -59,10 +59,11 @@ $categories_query = mysqli_query($conn, "SELECT DISTINCT category FROM requests 
 // Initialize filters
 $where_conditions = [];
 $client_filter = isset($_GET['client_id']) ? $_GET['client_id'] : '';
-$category_filter = isset($_GET['category']) ? $_GET['category'] : '';
+$start_date = isset($_GET['start_date']) ? $_GET['start_date'] : '';
+$end_date = isset($_GET['end_date']) ? $_GET['end_date'] : '';
 $priority_filter = isset($_GET['priority']) ? $_GET['priority'] : '';
 $request_type = isset($_GET['request_type']) ? $_GET['request_type'] : '';
-$company_filter = isset($_GET['company']) ? $_GET['company'] : ''; // Add this line
+$company_filter = isset($_GET['company']) ? $_GET['company'] : '';
 
 // Build where clause based on filters
 if (!empty($client_filter)) {
@@ -80,8 +81,11 @@ if (!empty($company_filter)) {
 // Get all requests with filters
 if ($request_type == 'maintenance') {
     // Only maintenance requests
-    if (!empty($category_filter)) {
-        $where_conditions[] = "r.category = '" . mysqli_real_escape_string($conn, $category_filter) . "'";
+    if (!empty($start_date)) {
+        $where_conditions[] = "r.request_date >= '" . mysqli_real_escape_string($conn, $start_date) . "'";
+    }
+    if (!empty($end_date)) {
+        $where_conditions[] = "r.request_date <= '" . mysqli_real_escape_string($conn, $end_date) . "'";
     }
     if (!empty($priority_filter)) {
         $where_conditions[] = "r.priority = '" . mysqli_real_escape_string($conn, $priority_filter) . "'";
@@ -100,6 +104,13 @@ if ($request_type == 'maintenance') {
           ORDER BY r.request_date DESC";
 } elseif ($request_type == 'csr') {
     // Only CSR requests
+    if (!empty($start_date)) {
+        $where_conditions[] = "cs.date >= '" . mysqli_real_escape_string($conn, $start_date) . "'";
+    }
+    if (!empty($end_date)) {
+        $where_conditions[] = "cs.date <= '" . mysqli_real_escape_string($conn, $end_date) . "'";
+    }
+    
     // Combine where conditions
     $where_clause = '';
     if (!empty($where_conditions)) {
@@ -117,8 +128,11 @@ if ($request_type == 'maintenance') {
     $maintenance_where_clause = '';
     $maintenance_conditions = $where_conditions;
     
-    if (!empty($category_filter)) {
-        $maintenance_conditions[] = "r.category = '" . mysqli_real_escape_string($conn, $category_filter) . "'";
+    if (!empty($start_date)) {
+        $maintenance_conditions[] = "r.request_date >= '" . mysqli_real_escape_string($conn, $start_date) . "'";
+    }
+    if (!empty($end_date)) {
+        $maintenance_conditions[] = "r.request_date <= '" . mysqli_real_escape_string($conn, $end_date) . "'";
     }
     if (!empty($priority_filter)) {
         $maintenance_conditions[] = "r.priority = '" . mysqli_real_escape_string($conn, $priority_filter) . "'";
@@ -130,8 +144,17 @@ if ($request_type == 'maintenance') {
     
     // Combine where conditions for CSR requests
     $csr_where_clause = '';
-    if (!empty($where_conditions)) {
-        $csr_where_clause = " WHERE " . implode(" AND ", $where_conditions);
+    $csr_conditions = $where_conditions;
+    
+    if (!empty($start_date)) {
+        $csr_conditions[] = "cs.date >= '" . mysqli_real_escape_string($conn, $start_date) . "'";
+    }
+    if (!empty($end_date)) {
+        $csr_conditions[] = "cs.date <= '" . mysqli_real_escape_string($conn, $end_date) . "'";
+    }
+    
+    if (!empty($csr_conditions)) {
+        $csr_where_clause = " WHERE " . implode(" AND ", $csr_conditions);
     }
     
     $query = "(SELECT r.id, r.ticket_id as request_id, IFNULL(c.client_name, 'Client has been deleted') as client_name, r.requester_name as name, 
@@ -902,8 +925,8 @@ $requests_result = mysqli_query($conn, $query);
         <div class="sidebar" id="sidebar">
             <div class="sidebar-header">
                 <div class="logo">
-                    <i class="fas fa-tools"></i>
-                    <span>KYROL Maintenance</span>
+                    <i class="fa-solid fa-globe"></i>
+                    <span>KYROL Portal</span>
                 </div>
             </div>
             
@@ -926,6 +949,12 @@ $requests_result = mysqli_query($conn, $query);
                         <a href="view_request.php" class="nav-link active">
                             <i class="fas fa-clipboard-list"></i>
                             <span>View Requests</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="view_av.php" class="nav-link">
+                           <i class="fas fa-certificate"></i>
+                            <span>Create AV Licenses</span>
                         </a>
                     </li>
                 </ul>
@@ -1031,20 +1060,14 @@ $requests_result = mysqli_query($conn, $query);
                         </select>
                     </div>
                     
-                    <div class="filter-group maintenance-filter" <?php echo ($request_type == 'csr') ? 'style="display: none;"' : ''; ?>>
-                        <label for="category" class="filter-label">Category</label>
-                        <select name="category" id="category" class="filter-select">
-                            <option value="">All Categories</option>
-                            <?php 
-                            // Reset the pointer to the beginning
-                            mysqli_data_seek($categories_query, 0);
-                            while ($category = mysqli_fetch_assoc($categories_query)): 
-                            ?>
-                                <option value="<?php echo $category['category']; ?>" <?php echo ($category_filter == $category['category']) ? 'selected' : ''; ?>>
-                                    <?php echo $category['category']; ?>
-                                </option>
-                            <?php endwhile; ?>
-                        </select>
+                    <div class="filter-group">
+                        <label for="start_date" class="filter-label">Start Date</label>
+                        <input type="date" name="start_date" id="start_date" class="filter-select" value="<?php echo $start_date; ?>">
+                    </div>
+                    
+                    <div class="filter-group">
+                        <label for="end_date" class="filter-label">End Date</label>
+                        <input type="date" name="end_date" id="end_date" class="filter-select" value="<?php echo $end_date; ?>">
                     </div>
                     
                     <div class="filter-group maintenance-filter" <?php echo ($request_type == 'csr') ? 'style="display: none;"' : ''; ?>>

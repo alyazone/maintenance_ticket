@@ -1068,8 +1068,8 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients WHERE is_deleted = 0
         <div class="sidebar" id="sidebar">
             <div class="sidebar-header">
                 <div class="logo">
-                    <i class="fas fa-tools"></i>
-                    <span>KYROL Maintenance</span>
+                    <i class="fa-solid fa-globe"></i>
+                    <span>KYROL Portal</span>
                 </div>
             </div>
             
@@ -1094,13 +1094,19 @@ $clients_query = mysqli_query($conn, "SELECT * FROM clients WHERE is_deleted = 0
                             <span>View Requests</span>
                         </a>
                     </li>
+                     <li class="nav-item">
+                        <a href="../requests/view_av.php" class="nav-link">
+                           <i class="fas fa-certificate"></i>
+                            <span>Create AV Licenses</span>
+                        </a>
+                    </li>
                 </ul>
 
                 <?php if ($_SESSION['role'] == 'admin'): ?>
                 <div class="nav-section">Management</div>
                 <ul class="nav-list">
                     <li class="nav-item">
-                        <a href="../client/manage_client.php" class="nav-link active">
+                        <a href="/client/manage_client.php" class="nav-link active">
                             <i class="fas fa-users"></i>
                             <span>Manage Clients</span>
                         </a>

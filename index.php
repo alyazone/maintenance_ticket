@@ -22,10 +22,10 @@ if (isset($_POST['change_company'])) {
 include 'config/db.php';
 
 // Get user information
-$user_email = $_SESSION['user'];
+$user_email = $_SESSION['user']['email'];
 $user_query = mysqli_query($conn, "SELECT * FROM users WHERE email='$user_email'");
 $user = mysqli_fetch_assoc($user_query);
-$user_role = $user['role'];
+$user_role = $_SESSION['role'];
 
 // Get maintenance request statistics
 $maintenance_query = mysqli_query($conn, "SELECT COUNT(*) as count FROM requests");
@@ -672,8 +672,8 @@ $recent_requests_query = mysqli_query($conn, "
         <div class="sidebar" id="sidebar">
             <div class="sidebar-header">
                 <div class="logo">
-                    <i class="fas fa-tools"></i>
-                    <span>KYROL Maintenance</span>
+                    <i class="fa-solid fa-globe"></i>
+                    <span>KYROL Portal</span>
                 </div>
             </div>
             
@@ -698,19 +698,25 @@ $recent_requests_query = mysqli_query($conn, "
                             <span>View Requests</span>
                         </a>
                     </li>
+                    <li class="nav-item">
+                        <a href="requests/view_av.php" class="nav-link">
+                           <i class="fas fa-certificate"></i>
+                            <span>Create AV Licenses</span>
+                        </a>
+                    </li>
                 </ul>
 
                 <?php if ($_SESSION['role'] == 'admin'): ?>
                 <div class="nav-section">Management</div>
                 <ul class="nav-list">
                     <li class="nav-item">
-                        <a href="../client/manage_client.php" class="nav-link">
+                        <a href="client/manage_client.php" class="nav-link">
                             <i class="fas fa-users"></i>
                             <span>Manage Clients</span>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a href="../admin/manage_users.php" class="nav-link">
+                        <a href="admin/manage_users.php" class="nav-link">
                             <i class="fas fa-user-cog"></i>
                             <span>Manage Users</span>
                         </a>
@@ -840,6 +846,16 @@ $recent_requests_query = mysqli_query($conn, "
                         <p class="action-description">Add, edit, or delete client information.</p>
                         <a href="client/manage_client.php" class="action-link">
                             Manage Clients <i class="fas fa-arrow-right"></i>
+                        </a>
+                    </div>
+                    <div class="action-card">
+                        <div class="action-icon warning">
+                            <i class="fa-solid fa-certificate"></i>
+                        </div>
+                        <h3 class="action-title">Generate AV Licenses</h3>
+                        <p class="action-description">Create and manage AV licenses for clients.</p>
+                        <a href="requests/create_av_license.php" class="action-link">
+                            Generate AV Licenses <i class="fas fa-arrow-right"></i>
                         </a>
                     </div>
                 </div>
