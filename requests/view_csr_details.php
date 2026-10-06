@@ -1829,6 +1829,7 @@ body {
                       <div class="attachments-section-wrapper" style="page-break-inside: avoid;">
                           <div class="csr-section-title attachments-header" style="page-break-after: avoid; margin-bottom: 5px;">Attachments</div>
                           
+    
                           <table class="csr-table" style="page-break-inside: avoid;">
                           <?php if (count($attachments) > 0): ?>
                           <tr>

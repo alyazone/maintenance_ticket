@@ -142,6 +142,7 @@ $kyrol_preview = "$kyrol_prefix/$year/CSR/$kyrol_formatted_number";
 // Calculate next CSR number for Kaysix
 $kaysix_prefix = "K6X";
 $kaysix_starting_number = 41;
+$kaysix_starting_number = 40;
 $kaysix_max_number = $kaysix_starting_number - 1;
 
 $kaysix_csr_query = mysqli_query($conn, "SELECT csr_no FROM csr_requests 
